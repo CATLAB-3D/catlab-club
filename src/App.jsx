@@ -1,13 +1,27 @@
-import React, {
-    useState, useEffect, useMemo
-}
-
-    from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
-    Gift, Sparkles, Lock, Unlock, Plus, Minus, CheckCircle2, Clock, Tag, ShoppingBag, MessageCircle, LogOut, Target, X, Edit3, Trash2, Settings, Users, ArrowRight, Copy, Check, Search,
-}
+    Gift,
+    Lock,
+    LogOut,
+    MessageCircle,
+    Package,
+    Plus,
+    Search,
+    Settings,
+    Sparkles,
+    Tag,
+    Target,
+    Trash2,
+    Edit3,
+    CheckCircle2,
+    Clock,
+    ArrowLeft,
+    Image as ImageIcon,
+    X,
+} from 'lucide-react';
+import { supabase } from './supabaseClient';
 
-    from 'lucide-react';
+// Ícono de Instagram inline (compatible con todas las versiones de lucide-react)
 const Instagram = ({ className = 'w-4 h-4' }) => (
     <svg
         viewBox="0 0 24 24"
@@ -24,1557 +38,1447 @@ const Instagram = ({ className = 'w-4 h-4' }) => (
     </svg>
 );
 
-// --- LOGO "catlab" EN SVG INLINE ---
-const CatlabLogo = ({ className = 'h-9 sm:h-10 w-auto' }) => (
-    <svg
-        viewBox="0 0 340 110"
-        className={className}
-        role="img"
-        aria-label="catlab"
-        xmlns="http://www.w3.org/2000/svg"
-    >
-        {/* Contorno exterior naranja */}
-        <g
-            fill="none"
-            stroke="#E64A00"
-            strokeWidth="26"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-        >
-            <path
-                d="M58 63 H42 C32 63 32 49 43 49 C50 49 55 53 58 58 C60 44 48 33 34 33 C17 33 7 46 7 63 C7 80 18 92 36 92 C48 92 56 87 60 79 Z"
-                transform="translate(8, -2)"
+// Logo SVG inline de catlab (relleno crema #FDF1DC y contorno naranja #E64A00)
+const CatlabLogo = ({ className = 'h-9 sm:h-10 w-auto', customLogo }) => {
+    if (customLogo) {
+        return (
+            <img
+                src={customLogo}
+                alt="catlab"
+                className={`${className} object-contain`}
             />
-            <circle cx="98" cy="61" r="27" />
-            <rect x="108" y="34" width="17" height="54" rx="8" />
-            <rect x="142" y="18" width="22" height="70" rx="6" />
-            <rect x="131" y="35" width="44" height="20" rx="6" />
-            <rect x="179" y="16" width="22" height="72" rx="6" />
-            <circle cx="232" cy="61" r="27" />
-            <rect x="242" y="34" width="17" height="54" rx="8" />
-            <rect x="268" y="16" width="21" height="72" rx="6" />
-            <circle cx="297" cy="61" r="27" />
-        </g>
-        {/* Relleno crema */}
-        <g fill="#FDF1DC">
-            <path d="M68 62 L51 62 C50 58 46 56 42 56 C37 56 35 59 35 62 C35 66 38 68 43 68 C47 68 50 66 52 64 L68 68 C64 81 53 89 40 89 C23 89 12 77 12 61 C12 45 23 33 40 33 C55 33 66 43 68 62 Z" />
-            <circle cx="98" cy="61" r="27" />
-            <rect x="108" y="34" width="17" height="54" rx="4" />
-            <rect x="142" y="18" width="22" height="70" rx="3" />
-            <rect x="131" y="35" width="44" height="20" rx="3" />
-            <rect x="179" y="16" width="22" height="72" rx="3" />
-            <circle cx="232" cy="61" r="27" />
-            <rect x="242" y="34" width="17" height="54" rx="4" />
-            <rect x="268" y="16" width="21" height="72" rx="3" />
-            <circle cx="297" cy="61" r="27" />
-        </g>
-        {/* Ojales internos naranjas */}
-        <g fill="#E64A00">
-            <circle cx="96" cy="62" r="5.5" />
-            <circle cx="230" cy="62" r="5.5" />
-            <circle cx="299" cy="62" r="5.5" />
-        </g>
-    </svg>
-);
-
-// --- DATOS INICIALES DEMO (ARGENTINA) ---
-const DEFAULT_DATA = {
-    config: {
-        puntosPorCada1000: 10, whatsappTienda: '5493515551234', instagramUsuario: '@catlab.ok', pinAdmin: '3854', logoUrl: '',
+        );
     }
 
-    ,
-    clientes: [{
-        id: 'c1', telefono: '3515551234', nombre: 'Sofía Martínez', puntos: 240, metaId: 'r3', fechaAlta: '2026-10-12',
-    }
+    return (
+        <svg
+            viewBox="0 0 260 72"
+            className={className}
+            xmlns="http://www.w3.org/2000/svg"
+            aria-label="catlab"
+        >
+            <text
+                x="130"
+                y="53"
+                textAnchor="middle"
+                fontFamily="'Arial Rounded MT Bold', 'Nunito', 'Trebuchet MS', sans-serif"
+                fontWeight="900"
+                fontSize="58"
+                letterSpacing="-3"
+                fill="#FDF1DC"
+                stroke="#E64A00"
+                strokeWidth="12"
+                strokeLinejoin="round"
+                paintOrder="stroke fill"
+            >
+                catlab
+            </text>
+        </svg>
+    );
+};
 
-        ,
-    {
-        id: 'c2', telefono: '3514449876', nombre: 'Lucas Fernández', puntos: 90, metaId: 'r1', fechaAlta: '2026-11-03',
-    }
+const formatPesos = (valor) =>
+    new Intl.NumberFormat('es-AR', {
+        style: 'currency',
+        currency: 'ARS',
+        maximumFractionDigits: 0,
+    }).format(Number(valor) || 0);
 
-        ,
-    ],
-    recompensas: [{
-        id: 'r1', titulo: '10% OFF en tu próxima compra', descripcion: 'Aplicable a cualquier prenda de temporada en tienda o por WhatsApp.', tipo: 'descuento', costoPuntos: 100, stock: 99, activa: true,
-    }
-
-        ,
-    {
-        id: 'r2', titulo: 'Envío gratis en Córdoba', descripcion: 'Recibí tu pedido sin cargo en tu domicilio.', tipo: 'descuento', costoPuntos: 150, stock: 50, activa: true,
-    }
-
-        ,
-    {
-        id: 'r3', titulo: 'Pañuelo de seda Catlab', descripcion: 'Accesorio exclusivo estampado de la colección cápsula.', tipo: 'producto', costoPuntos: 280, stock: 6, activa: true,
-    }
-
-        ,
-    {
-        id: 'r4', titulo: 'Remera básica de algodón', descripcion: 'Corte relajado, talles S al XL a elección según disponibilidad.', tipo: 'producto', costoPuntos: 450, stock: 4, activa: true,
-    }
-
-        ,
-    ],
-    movimientos: [{
-        id: 'm1', clienteId: 'c1', tipo: 'compra', monto: 18000, puntos: 180, fecha: '2026-11-10', nota: 'Pedido #1042 - Vestido lino',
-    }
-
-        ,
-    {
-        id: 'm2', clienteId: 'c1', tipo: 'compra', monto: 6000, puntos: 60, fecha: '2026-12-01', nota: 'Pedido #1089 - Scrunchie + cinto',
-    }
-
-        ,
-    {
-        id: 'm3', clienteId: 'c2', tipo: 'compra', monto: 9000, puntos: 90, fecha: '2026-12-05', nota: 'Pedido #1102 - Gorra bordada',
-    }
-
-        ,
-    ],
-    canjes: [{
-        id: 'k1', clienteId: 'c1', clienteNombre: 'Sofía Martínez', clienteTelefono: '3515551234', recompensaId: 'r1', recompensaTitulo: '10% OFF en tu próxima compra', costoPuntos: 100, codigo: 'CAT-8F2K', estado: 'pendiente', fecha: '2026-12-18',
-    }
-
-        ,],
-}
-
-    ;
-
-const STORAGE_KEY = 'catlab_recompensas_v1';
+const formatFecha = (iso) => {
+    if (!iso) return '';
+    return new Date(iso).toLocaleDateString('es-AR', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+    });
+};
 
 const generarCodigo = () => {
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-    let res = 'CAT-';
-
-    for(let i = 0; i< 4; i++) {
-        res += chars.charAt(Math.floor(Math.random() * chars.length));
+    let out = 'CAT-';
+    for (let i = 0; i < 5; i += 1) {
+        out += chars[Math.floor(Math.random() * chars.length)];
     }
-
-return res;
-}
-
-;
-
-const normalizarTel = (tel) => String(tel || '').replace(/\D/g, '');
+    return out;
+};
 
 export default function App() {
-    const [data, setData] = useState(() => {
-        try {
-            const saved = localStorage.getItem(STORAGE_KEY);
-            if (saved) {
-                const parsed = JSON.parse(saved);
-                if (parsed && parsed.config && Array.isArray(parsed.clientes)) {
-                    return parsed;
-                }
-            }
-        } catch {
-            // Ignorar errores de parseo
-        }
-        return DEFAULT_DATA;
-    });
-
-    const [vista, setVista] = useState('cliente'); // 'cliente' | 'admin'
-    const [clienteTelInput, setClienteTelInput] = useState('');
-    const [clienteActivoId, setClienteActivoId] = useState(null);
-    const [filtroTipo, setFiltroTipo] = useState('todos'); // 'todos' | 'descuento' | 'producto'
-    const [canjeReciente, setCanjeReciente] = useState(null);
-    const [copiado, setCopiado] = useState(false);
+    // Navegación principal: 'cliente' | 'admin'
+    const [vista, setVista] = useState('cliente');
+    const [cargando, setCargando] = useState(true);
     const [toast, setToast] = useState(null);
 
-    // Admin state
+    // Configuración general
+    const [config, setConfig] = useState({
+        id: 1,
+        puntos_por_mil: 10,
+        whatsapp: '5493515551234',
+        instagram: 'catlab',
+        pin_admin: '3854',
+    });
+    const [customLogo, setCustomLogo] = useState(() => {
+        try {
+            return localStorage.getItem('catlab_custom_logo') || '';
+        } catch {
+            return '';
+        }
+    });
+
+    // Datos de Supabase
+    const [recompensas, setRecompensas] = useState([]);
+    const [clientes, setClientes] = useState([]);
+    const [movimientos, setMovimientos] = useState([]);
+    const [canjes, setCanjes] = useState([]);
+
+    // Estado Cliente
+    const [telInput, setTelInput] = useState('');
+    const [clienteActivo, setClienteActivo] = useState(null);
+    const [tabCliente, setTabCliente] = useState('catalogo'); // 'catalogo' | 'historial' | 'canjes'
+    const [canjeConfirmado, setCanjeConfirmado] = useState(null);
+
+    // Estado Admin
     const [adminAutenticado, setAdminAutenticado] = useState(false);
     const [pinInput, setPinInput] = useState('');
     const [tabAdmin, setTabAdmin] = useState('compras'); // 'compras' | 'canjes' | 'catalogo' | 'config'
 
-    // Form compra admin
+    // Formularios Admin: Compra
     const [compraTel, setCompraTel] = useState('');
     const [compraNombre, setCompraNombre] = useState('');
     const [compraMonto, setCompraMonto] = useState('');
     const [compraNota, setCompraNota] = useState('');
 
-    // Form recompensa admin
-    const [editRecompensaId, setEditRecompensaId] = useState(null);
-    const [recTitulo, setRecTitulo] = useState('');
-    const [recDesc, setRecDesc] = useState('');
-    const [recTipo, setRecTipo] = useState('producto');
-    const [recCosto, setRecCosto] = useState('');
-    const [recStock, setRecStock] = useState('');
+    // Formularios Admin: Recompensa
+    const [editandoRecompensa, setEditandoRecompensa] = useState(null);
+    const [formRec, setFormRec] = useState({
+        titulo: '',
+        descripcion: '',
+        tipo: 'producto',
+        costo_puntos: '',
+        stock: '10',
+        imagen_url: '',
+        activa: true,
+    });
 
-    // Búsqueda canjes admin
-    const [busquedaCanje, setBusquedaCanje] = useState('');
-
-    useEffect(() => {
-        try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-        } catch {
-            // Ignorar si localStorage no está disponible
-        }
-    }, [data]);
+    // Formulario Admin: Config
+    const [formConfig, setFormConfig] = useState({
+        puntos_por_mil: '10',
+        whatsapp: '',
+        instagram: '',
+        pin_admin: '3854',
+    });
 
     const mostrarToast = (mensaje, tipo = 'ok') => {
         setToast({ mensaje, tipo });
-        setTimeout(() => setToast(null), 3200);
-}
+        setTimeout(() => setToast(null), 3500);
+    };
 
-;
+    // --- CARGA INICIAL DESDE SUPABASE ---
+    const cargarDatos = async (mantenerClienteTel = null) => {
+        try {
+            const [cfgRes, recRes, cliRes, movRes, canRes] = await Promise.all([
+                supabase.from('configuracion').select('*').eq('id', 1).maybeSingle(),
+                supabase.from('recompensas').select('*').order('costo_puntos', { ascending: true }),
+                supabase.from('clientes').select('*').order('fecha_alta', { ascending: false }),
+                supabase.from('movimientos').select('*').order('fecha', { ascending: false }),
+                supabase.from('canjes').select('*').order('fecha', { ascending: false }),
+            ]);
 
-const {
-    puntosPorCada1000, whatsappTienda, instagramUsuario, pinAdmin, logoUrl
-}
-
-    = data.config;
-const clienteActivo = useMemo(() => data.clientes.find((c) => c.id === clienteActivoId) || null, [data.clientes, clienteActivoId]);
-
-const metaCliente = useMemo(() => {
-    if (!clienteActivo || !clienteActivo.metaId) return null;
-    return data.recompensas.find((r) => r.id === clienteActivo.metaId && r.activa) || null;
-}, [clienteActivo, data.recompensas]);
-
-const movimientosCliente = useMemo(() => {
-    if (!clienteActivo) return [];
-    return data.movimientos
-        .filter((m) => m.clienteId === clienteActivo.id)
-        .sort((a, b) => (a.fecha < b.fecha ? 1 : -1));
-}, [data.movimientos, clienteActivo]);
-
-const recompensasVisibles = useMemo(() => {
-    return data.recompensas.filter((r) => {
-        if (!r.activa) return false;
-        if (filtroTipo !== 'todos' && r.tipo !== filtroTipo) return false;
-        return true;
-    });
-}, [data.recompensas, filtroTipo]);
-
-const whatsappLinkGeneral = `https://wa.me/$ {
-        normalizarTel( whatsappTienda )
-    }
-
-    ?text=$ {
-        encodeURIComponent('¡Hola Catlab! Quería hacer una consulta.')
-    }
-
-    `;
-
-const instagramLink = `https://instagram.com/${
-        instagramUsuario .replace(/^@/, '')
-    }
-
-    `;
-    // --- ACCIONES CLIENTE ---
-    const handleIngresarCliente = (e, telForzado) =>
-
-{
-    if (e) e.preventDefault();
-    const tel = normalizarTel(telForzado ?? clienteTelInput);
-
-    if (!tel) {
-        mostrarToast('Ingresá tu número de teléfono.', 'error');
-        return;
-    }
-
-    const existente = data.clientes.find((c) => normalizarTel(c.telefono) === tel);
-
-    if (!existente) {
-        mostrarToast('No encontramos ese número. Pedí que te registren en tu próxima compra.', 'error');
-        return;
-    }
-
-    setClienteActivoId(existente.id);
-    setClienteTelInput('');
-    mostrarToast(`¡Hola ${existente.nombre}!`);
-}
-
-;
-
-const handleFijarMeta = (recompensaId) => {
-    if(!clienteActivo) return;
-    const nuevaMeta = clienteActivo.metaId === recompensaId ? null : recompensaId;
-    setData((prev) => ({
-        ...prev,
-        clientes: prev.clientes.map((c) =>
-            c.id === clienteActivo.id ? { ...c, metaId: nuevaMeta } : c
-        ),
-    }));
-mostrarToast(nuevaMeta ? 'Meta actualizada.' : 'Quitaste tu meta actual.');
-}
-
-;
-
-const handleCanjear = (recompensa) => {
-    if(!clienteActivo) return;
-
-    if(clienteActivo.puntos < recompensa.costoPuntos) {
-        mostrarToast('Todavía no te alcanzan los puntos para este premio.', 'error');
-return;
-    }
-
-if (recompensa.stock <= 0) {
-    mostrarToast('Este premio se quedó sin stock por el momento.', 'error');
-    return;
-}
-
-const codigo = generarCodigo();
-const hoy = new Date().toISOString().slice(0, 10);
-
-const nuevoCanje = {
-    id: `k-$ {
-            Date .now()
-        }
-
-        `, clienteId: clienteActivo.id, clienteNombre: clienteActivo.nombre, clienteTelefono: clienteActivo.telefono, recompensaId: recompensa.id, recompensaTitulo: recompensa.titulo, costoPuntos: recompensa.costoPuntos, codigo, estado: 'pendiente', fecha: hoy,
-}
-
-    ;
-
-const nuevoMov = {
-    id: `m-$ {
-            Date .now()
-        }
-
-        `,
-    clienteId: clienteActivo.id,
-    tipo: 'canje',
-    monto: 0,
-    puntos: -recompensa.costoPuntos,
-    fecha: hoy,
-    nota: `Canje: $ {
-            recompensa .titulo
-        }
-
-        (${codigo})`,
-}
-
-    ;
-
-setData((prev) => ({
-    ...prev,
-    clientes: prev.clientes.map((c) =>
-        c.id === clienteActivo.id
-            ? {
-                ...c,
-                puntos: c.puntos - recompensa.costoPuntos,
-                metaId: c.metaId === recompensa.id ? null : c.metaId,
+            if (cfgRes.data) {
+                setConfig(cfgRes.data);
+                setFormConfig({
+                    puntos_por_mil: String(cfgRes.data.puntos_por_mil ?? 10),
+                    whatsapp: cfgRes.data.whatsapp ?? '',
+                    instagram: cfgRes.data.instagram ?? '',
+                    pin_admin: cfgRes.data.pin_admin ?? '3854',
+                });
             }
-            : c
-    ),
-    recompensas: prev.recompensas.map((r) =>
-        r.id === recompensa.id ? { ...r, stock: Math.max(0, r.stock - 1) } : r
-    ),
-    movimientos: [nuevoMov, ...prev.movimientos],
-    canjes: [nuevoCanje, ...prev.canjes],
-}));
+            if (recRes.data) setRecompensas(recRes.data);
+            if (cliRes.data) {
+                setClientes(cliRes.data);
+                const telBuscar = mantenerClienteTel || clienteActivo?.telefono;
+                if (telBuscar) {
+                    const encontrado = cliRes.data.find((c) => c.telefono === telBuscar);
+                    if (encontrado) setClienteActivo(encontrado);
+                }
+            }
+            if (movRes.data) setMovimientos(movRes.data);
+            if (canRes.data) setCanjes(canRes.data);
+        } catch (err) {
+            console.error('Error cargando Supabase:', err);
+            mostrarToast('No se pudieron cargar los datos de Supabase', 'error');
+        } finally {
+            setCargando(false);
+        }
+    };
 
-setCanjeReciente(nuevoCanje);
-setCopiado(false);
-mostrarToast('¡Canje realizado! Guardá tu código.');
-}
+    useEffect(() => {
+        cargarDatos();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
-;
+    // Links externos
+    const waLimpio = (config.whatsapp || '').replace(/\D/g, '');
+    const igLimpio = (config.instagram || '').replace(/^@/, '').trim();
+    const linkWhatsappGeneral = `https://wa.me/${waLimpio}?text=${encodeURIComponent(
+        '¡Hola Catlab! Quería hacer una consulta.'
+    )}`;
+    const linkInstagram = `https://instagram.com/${igLimpio}`;
 
-const handleCopiarCodigo = (codigo) => {
-    try {
-        navigator .clipboard.writeText(codigo);
-        setCopiado(true);
-        setTimeout(() => setCopiado(false), 2000);
-    }
+    // --- ACCIONES CLIENTE ---
+    const handleIngresarCliente = async (e) => {
+        e.preventDefault();
+        const limpio = telInput.replace(/\D/g, '');
+        if (!limpio) {
+            mostrarToast('Ingresá tu número de teléfono', 'error');
+            return;
+        }
 
-    catch {
-    mostrarToast(`Código: ${codigo}`);
-}
-}
+        const { data, error } = await supabase
+            .from('clientes')
+            .select('*')
+            .eq('telefono', limpio)
+            .maybeSingle();
 
-;
+        if (error) {
+            mostrarToast('Error al buscar el teléfono', 'error');
+            return;
+        }
+        if (!data) {
+            mostrarToast('Aún no encontramos compras registradas con ese número', 'error');
+            return;
+        }
 
-// --- ACCIONES ADMIN ---
-const handleLoginAdmin = (e) => {
-    e .preventDefault();
+        setClienteActivo(data);
+        setTabCliente('catalogo');
+        setCanjeConfirmado(null);
+    };
 
-    if(pinInput === String(pinAdmin || '3854')) {
-        setAdminAutenticado(true);
-setPinInput('');
-mostrarToast('Ingresaste al panel de administrador.');
-    }
+    const handleFijarMeta = async (recompensaId) => {
+        if (!clienteActivo) return;
+        const nuevaMeta = clienteActivo.meta_recompensa_id === recompensaId ? null : recompensaId;
 
-    else {
-    mostrarToast('PIN incorrecto.', 'error');
-}
-}
+        const { error } = await supabase
+            .from('clientes')
+            .update({ meta_recompensa_id: nuevaMeta })
+            .eq('id', clienteActivo.id);
 
-;
+        if (error) {
+            mostrarToast('No se pudo actualizar tu meta', 'error');
+            return;
+        }
 
-const handleRegistrarCompra = (e) => {
-    e .preventDefault();
-    const tel = normalizarTel(compraTel);
-    const monto = Number(compraMonto);
-
-    if(!tel || !monto || monto <= 0) {
-        mostrarToast('Completá teléfono y un monto válido.', 'error');
-return;
-    }
-
-const puntosSumar = Math.floor((monto / 1000) * (Number(puntosPorCada1000) || 10));
-const hoy = new Date().toISOString().slice(0, 10);
-
-setData((prev) => {
-    const existente = prev.clientes.find((c) => normalizarTel(c.telefono) === tel);
-    let clienteId;
-    let clientesActualizados;
-
-    if (existente) {
-        clienteId = existente.id;
-        clientesActualizados = prev.clientes.map((c) =>
-            c.id === existente.id ? { ...c, puntos: c.puntos + puntosSumar } : c
+        setClienteActivo({ ...clienteActivo, meta_recompensa_id: nuevaMeta });
+        setClientes((prev) =>
+            prev.map((c) => (c.id === clienteActivo.id ? { ...c, meta_recompensa_id: nuevaMeta } : c))
         );
-    } else {
-        clienteId = `c-${Date.now()}`;
-        clientesActualizados = [
-            ...prev.clientes,
-            {
-                id: clienteId,
-                telefono: tel,
-                nombre: compraNombre.trim() || 'Cliente Catlab',
-                puntos: puntosSumar,
-                metaId: null,
-                fechaAlta: hoy,
-            },
-        ];
-    }
-
-    const nuevoMov = {
-        id: `m-${Date.now()}`,
-        clienteId,
-        tipo: 'compra',
-        monto,
-        puntos: puntosSumar,
-        fecha: hoy,
-        nota: compraNota.trim() || 'Compra registrada',
+        mostrarToast(nuevaMeta ? '¡Meta actualizada!' : 'Meta quitada');
     };
 
-    return {
-        ...prev,
-        clientes: clientesActualizados,
-        movimientos: [nuevoMov, ...prev.movimientos],
+    const handleCanjear = async (recompensa) => {
+        if (!clienteActivo) return;
+        if (clienteActivo.puntos_actuales < recompensa.costo_puntos) {
+            mostrarToast('No te alcanzan los puntos para este premio', 'error');
+            return;
+        }
+        if (recompensa.stock <= 0) {
+            mostrarToast('Este premio no tiene stock por el momento', 'error');
+            return;
+        }
+
+        const codigo = generarCodigo();
+        const nuevosPuntos = clienteActivo.puntos_actuales - recompensa.costo_puntos;
+        const limpiarMeta = clienteActivo.meta_recompensa_id === recompensa.id ? null : clienteActivo.meta_recompensa_id;
+
+        // 1. Descontar puntos y limpiar meta si corresponde
+        const { error: errCli } = await supabase
+            .from('clientes')
+            .update({ puntos_actuales: nuevosPuntos, meta_recompensa_id: limpiarMeta })
+            .eq('id', clienteActivo.id);
+
+        if (errCli) {
+            mostrarToast('Error al actualizar puntos', 'error');
+            return;
+        }
+
+        // 2. Descontar stock
+        await supabase
+            .from('recompensas')
+            .update({ stock: Math.max(0, recompensa.stock - 1) })
+            .eq('id', recompensa.id);
+
+        // 3. Registrar canje
+        const { error: errCanje } = await supabase.from('canjes').insert({
+            cliente_id: clienteActivo.id,
+            recompensa_id: recompensa.id,
+            codigo_unico: codigo,
+            estado: 'pendiente',
+        });
+
+        // 4. Registrar movimiento
+        await supabase.from('movimientos').insert({
+            cliente_id: clienteActivo.id,
+            tipo: 'canje',
+            monto_pesos: 0,
+            puntos: -recompensa.costo_puntos,
+            nota: `Canje: ${recompensa.titulo} (${codigo})`,
+        });
+
+        if (errCanje) {
+            mostrarToast('Error al registrar el código de canje', 'error');
+            return;
+        }
+
+        setCanjeConfirmado({
+            codigo,
+            titulo: recompensa.titulo,
+            puntos: recompensa.costo_puntos,
+        });
+        await cargarDatos(clienteActivo.telefono);
+        mostrarToast('¡Canje realizado con éxito!');
     };
-});
 
-setCompraTel('');
-setCompraNombre('');
-setCompraMonto('');
-setCompraNota('');
-mostrarToast(`Se sumaron +${puntosSumar} puntos.`);
-}
+    // --- ACCIONES ADMIN ---
+    const handleLoginAdmin = (e) => {
+        e.preventDefault();
+        if (pinInput.trim() === String(config.pin_admin || '3854')) {
+            setAdminAutenticado(true);
+            setPinInput('');
+        } else {
+            mostrarToast('PIN incorrecto', 'error');
+        }
+    };
 
-;
+    const handleRegistrarCompra = async (e) => {
+        e.preventDefault();
+        const limpio = compraTel.replace(/\D/g, '');
+        const monto = Number(compraMonto);
 
-const handleToggleEstadoCanje = (canjeId) => {
-    setData((prev) => ({
-        ...prev,
-        canjes: prev.canjes.map((k) =>
-            k.id === canjeId
-                ? { ...k, estado: k.estado === 'pendiente' ? 'entregado' : 'pendiente' }
-                : k
-        ),
-    }));
-mostrarToast('Estado de canje actualizado.');
-}
+        if (!limpio || !monto || monto <= 0) {
+            mostrarToast('Completá teléfono y un monto válido', 'error');
+            return;
+        }
 
-;
+        const puntosGanados = Math.floor((monto / 1000) * (Number(config.puntos_por_mil) || 10));
+        if (puntosGanados <= 0) {
+            mostrarToast('El monto es demasiado bajo para sumar puntos', 'error');
+            return;
+        }
 
-const handleGuardarRecompensa = (e) => {
-    e .preventDefault();
+        let cliente = clientes.find((c) => c.telefono === limpio);
 
-    if(!recTitulo.trim() || !Number(recCosto)) {
-        mostrarToast('Completá título y costo en puntos.', 'error');
-return;
-    }
+        if (!cliente) {
+            const { data: nuevoCli, error: errNuevo } = await supabase
+                .from('clientes')
+                .insert({
+                    telefono: limpio,
+                    nombre: compraNombre.trim() || `Cliente ${limpio.slice(-4)}`,
+                    puntos_actuales: puntosGanados,
+                })
+                .select()
+                .single();
 
-const payload = {
-    titulo: recTitulo.trim(), descripcion: recDesc.trim(), tipo: recTipo, costoPuntos: Number(recCosto), stock: Number(recStock) || 0, activa: true,
-}
+            if (errNuevo) {
+                mostrarToast('Error al crear el cliente', 'error');
+                return;
+            }
+            cliente = nuevoCli;
+        } else {
+            const { error: errUpd } = await supabase
+                .from('clientes')
+                .update({
+                    puntos_actuales: cliente.puntos_actuales + puntosGanados,
+                    ...(compraNombre.trim() ? { nombre: compraNombre.trim() } : {}),
+                })
+                .eq('id', cliente.id);
 
-    ;
+            if (errUpd) {
+                mostrarToast('Error al sumar los puntos', 'error');
+                return;
+            }
+        }
 
-if (editRecompensaId) {
-    setData((prev) => ({
-        ...prev,
-        recompensas: prev.recompensas.map((r) =>
-            r.id === editRecompensaId ? { ...r, ...payload } : r
-        ),
-    }));
-    mostrarToast('Recompensa actualizada.');
-}
+        await supabase.from('movimientos').insert({
+            cliente_id: cliente.id,
+            tipo: 'compra',
+            monto_pesos: monto,
+            puntos: puntosGanados,
+            nota: compraNota.trim() || `Compra por ${formatPesos(monto)}`,
+        });
 
-else {
-    setData((prev) => ({
-        ...prev,
-        recompensas: [{ id: `r-${Date.now()}`, ...payload }, ...prev.recompensas],
-    }));
-    mostrarToast('Recompensa creada.');
-}
+        setCompraTel('');
+        setCompraNombre('');
+        setCompraMonto('');
+        setCompraNota('');
+        await cargarDatos();
+        mostrarToast(`Se sumaron +${puntosGanados} pts a ${cliente.nombre}`);
+    };
 
-setEditRecompensaId(null);
-setRecTitulo('');
-setRecDesc('');
-setRecTipo('producto');
-setRecCosto('');
-setRecStock('');
-}
+    const handleGuardarRecompensa = async (e) => {
+        e.preventDefault();
+        if (!formRec.titulo.trim() || !formRec.costo_puntos) {
+            mostrarToast('Completá título y costo en puntos', 'error');
+            return;
+        }
 
-;
+        const payload = {
+            titulo: formRec.titulo.trim(),
+            descripcion: formRec.descripcion.trim(),
+            tipo: formRec.tipo,
+            costo_puntos: Number(formRec.costo_puntos),
+            stock: Number(formRec.stock) || 0,
+            imagen_url: formRec.imagen_url.trim(),
+            activa: Boolean(formRec.activa),
+        };
 
-const handleEditarRecompensa = (r) => {
-    setEditRecompensaId(r.id);
-setRecTitulo(r.titulo);
-setRecDesc(r.descripcion);
-setRecTipo(r.tipo);
-setRecCosto(String(r.costoPuntos));
-setRecStock(String(r.stock));
-}
+        if (editandoRecompensa) {
+            const { error } = await supabase
+                .from('recompensas')
+                .update(payload)
+                .eq('id', editandoRecompensa.id);
+            if (error) {
+                mostrarToast('Error al actualizar el premio', 'error');
+                return;
+            }
+            mostrarToast('Premio actualizado');
+        } else {
+            const { error } = await supabase.from('recompensas').insert(payload);
+            if (error) {
+                mostrarToast('Error al crear el premio', 'error');
+                return;
+            }
+            mostrarToast('Premio agregado al catálogo');
+        }
 
-;
+        setEditandoRecompensa(null);
+        setFormRec({
+            titulo: '',
+            descripcion: '',
+            tipo: 'producto',
+            costo_puntos: '',
+            stock: '10',
+            imagen_url: '',
+            activa: true,
+        });
+        await cargarDatos();
+    };
 
-const handleEliminarRecompensa = (id) => {
-    setData((prev) => ({
-        ...prev,
-        recompensas: prev.recompensas.filter((r) => r.id !== id),
-    }));
-mostrarToast('Recompensa eliminada.');
-}
+    const handleEliminarRecompensa = async (id) => {
+        const { error } = await supabase.from('recompensas').delete().eq('id', id);
+        if (error) {
+            mostrarToast('No se pudo eliminar el premio', 'error');
+            return;
+        }
+        mostrarToast('Premio eliminado');
+        await cargarDatos();
+    };
 
-;
+    const handleCambiarEstadoCanje = async (canjeId, nuevoEstado) => {
+        const { error } = await supabase
+            .from('canjes')
+            .update({ estado: nuevoEstado })
+            .eq('id', canjeId);
 
-const handleGuardarConfig = (e) => {
-    e .preventDefault();
-    mostrarToast('Configuración guardada.');
-}
+        if (error) {
+            mostrarToast('Error al actualizar el canje', 'error');
+            return;
+        }
+        mostrarToast(nuevoEstado === 'entregado' ? 'Canje marcado como entregado' : 'Canje marcado como pendiente');
+        await cargarDatos();
+    };
 
-    ;
+    const handleGuardarConfig = async (e) => {
+        e.preventDefault();
+        const { error } = await supabase
+            .from('configuracion')
+            .update({
+                puntos_por_mil: Number(formConfig.puntos_por_mil) || 10,
+                whatsapp: formConfig.whatsapp.trim(),
+                instagram: formConfig.instagram.trim(),
+                pin_admin: formConfig.pin_admin.trim() || '3854',
+            })
+            .eq('id', 1);
 
-const handleSubirLogo = (e) => {
-    const file = e.target.files?.[0];
-    if(!file) return;
+        if (error) {
+            mostrarToast('Error al guardar la configuración', 'error');
+            return;
+        }
+        mostrarToast('Configuración guardada en Supabase');
+        await cargarDatos();
+    };
 
-    if(!file.type.startsWith('image/')) {
-        mostrarToast('Seleccioná un archivo de imagen (PNG, JPG, SVG o WEBP).', 'error');
-return;
-    }
+    const handleSubirLogo = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const dataUrl = String(reader.result || '');
+            setCustomLogo(dataUrl);
+            try {
+                localStorage.setItem('catlab_custom_logo', dataUrl);
+            } catch {
+                // Ignorar si supera el límite de localStorage
+            }
+            mostrarToast('Logo actualizado');
+        };
+        reader.readAsDataURL(file);
+    };
 
-if (file.size > 2 * 1024 * 1024) {
-    mostrarToast('La imagen es muy pesada (máximo 2 MB).', 'error');
-    return;
-}
+    const handleQuitarLogo = () => {
+        setCustomLogo('');
+        try {
+            localStorage.removeItem('catlab_custom_logo');
+        } catch {
+            // Ignorar
+        }
+        mostrarToast('Se restauró el logo original de catlab');
+    };
 
-const reader = new FileReader();
+    // Datos filtrados para el cliente activo
+    const metaActual = useMemo(() => {
+        if (!clienteActivo?.meta_recompensa_id) return null;
+        return recompensas.find((r) => r.id === clienteActivo.meta_recompensa_id) || null;
+    }, [clienteActivo, recompensas]);
 
-reader.onload = () => {
-    setData((prev) => ({
-        ...prev,
-        config: {
-            ...prev.config,
-            logoUrl: String(reader.result || ''),
-        },
-    }));
-mostrarToast('Logo actualizado.');
-    }
+    const progresoMeta = useMemo(() => {
+        if (!metaActual || !clienteActivo) return 0;
+        return Math.min(100, Math.round((clienteActivo.puntos_actuales / metaActual.costo_puntos) * 100));
+    }, [metaActual, clienteActivo]);
 
-;
+    const movimientosCliente = useMemo(() => {
+        if (!clienteActivo) return [];
+        return movimientos.filter((m) => m.cliente_id === clienteActivo.id);
+    }, [movimientos, clienteActivo]);
 
-reader.onerror = () => {
-    mostrarToast('No se pudo leer la imagen.', 'error');
-}
+    const canjesCliente = useMemo(() => {
+        if (!clienteActivo) return [];
+        return canjes.filter((c) => c.cliente_id === clienteActivo.id);
+    }, [canjes, clienteActivo]);
 
-    ;
-reader.readAsDataURL(file);
-e.target.value = '';
-}
-
-;
-
-const handleQuitarLogo = () => {
-    setData((prev) => ({
-        ...prev,
-        config: {
-            ...prev.config,
-            logoUrl: '',
-        },
-    }));
-mostrarToast('Volviste al logo original.');
-}
-
-;
-
-const canjesFiltrados = useMemo(() => {
-    const q = busquedaCanje.trim().toLowerCase();
-    if (!q) return data.canjes;
-    return data.canjes.filter(
-        (k) =>
-            k.codigo.toLowerCase().includes(q) ||
-            k.clienteNombre.toLowerCase().includes(q) ||
-            k.clienteTelefono.includes(q)
+    const recompensasActivas = useMemo(
+        () => recompensas.filter((r) => r.activa),
+        [recompensas]
     );
-}, [data.canjes, busquedaCanje]);
 
-const progresoMeta = metaCliente
-    ? Math.min(100, Math.round(((clienteActivo?.puntos || 0) / metaCliente.costoPuntos) * 100))
-    : 0;
-const faltanMeta = metaCliente
-    ? Math.max(0, metaCliente.costoPuntos - (clienteActivo?.puntos || 0))
-    : 0;
-
-return (
-    <div className="min-h-screen bg-[#FAF9F7] text-[#1C1917] font-sans flex flex-col">
-        {/* HEADER */}
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-[#E7E2DC]">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
-                <div className="flex items-center">
-                    {logoUrl ? (
-                        <img
-                            src={logoUrl}
-                            alt="catlab"
-                            className="h-10 sm:h-11 w-auto max-w-[180px] object-contain"
-                        />
-                    ) : (
-                        <CatlabLogo className="h-10 sm:h-11 w-auto" />
-                    )}
+    return (
+        <div className="min-h-screen flex flex-col bg-[#FDF1DC]/45 text-slate-900">
+            {/* Notificación flotante */}
+            {toast && (
+                <div
+                    className={`fixed bottom-5 right-5 z-50 px-4 py-3 rounded-2xl shadow-lg border text-sm font-semibold flex items-center gap-2 transition-all ${toast.tipo === 'error'
+                            ? 'bg-red-50 border-red-200 text-red-700'
+                            : 'bg-[#C2CEFF] border-[#E64A00]/40 text-slate-900'
+                        }`}
+                >
+                    <span>{toast.mensaje}</span>
                 </div>
+            )}
 
-                <div className="flex items-center gap-2">
-                    <a
-                        href={instagramLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF1DC] text-[#E64A00] text-xs font-semibold hover:brightness-95 transition"
-                        title="Seguinos en Instagram"
+            {/* Encabezado */}
+            <header className="sticky top-0 z-30 bg-[#FDF1DC]/95 backdrop-blur border-b border-[#E64A00]/20">
+                <div className="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+                    <button
+                        type="button"
+                        onClick={() => setVista('cliente')}
+                        className="flex items-center focus:outline-none"
                     >
-                        <Instagram className="w-3.5 h-3.5" />
-                        <span>Instagram</span>
-                    </a>
-                    <a
-                        href={whatsappLinkGeneral}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FDF1DC] text-[#E64A00] text-xs font-semibold hover:brightness-95 transition"
-                        title="Consultas por WhatsApp"
-                    >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>WhatsApp</span>
-                    </a>
+                        <CatlabLogo customLogo={customLogo} />
+                    </button>
 
-                    <div className="flex items-center bg-[#F3F0EC] p-1 rounded-xl">
+                    <div className="flex items-center gap-2">
+                        {igLimpio && (
+                            <a
+                                href={linkInstagram}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="p-2 rounded-xl bg-white border border-[#E64A00]/25 text-[#E64A00] hover:bg-[#C2CEFF]/50 transition"
+                                title="Instagram"
+                            >
+                                <Instagram className="w-4 h-4" />
+                            </a>
+                        )}
+                        {waLimpio && (
+                            <a
+                                href={linkWhatsappGeneral}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="p-2 rounded-xl bg-white border border-[#E64A00]/25 text-[#E64A00] hover:bg-[#C2CEFF]/50 transition"
+                                title="WhatsApp"
+                            >
+                                <MessageCircle className="w-4 h-4" />
+                            </a>
+                        )}
                         <button
                             type="button"
-                            onClick={() => setVista('cliente')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${vista === 'cliente'
-                                    ? 'bg-[#C2CEFF] text-[#1C1917] shadow-sm'
-                                    : 'text-[#57534E] hover:text-[#1C1917]'
+                            onClick={() => setVista(vista === 'admin' ? 'cliente' : 'admin')}
+                            className={`px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border transition ${vista === 'admin'
+                                    ? 'bg-[#E64A00] text-[#FDF1DC] border-[#E64A00]'
+                                    : 'bg-[#C2CEFF] text-slate-900 border-[#E64A00]/30 hover:bg-[#b0bfff]'
                                 }`}
                         >
-                            Cliente
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => setVista('admin')}
-                            className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${vista === 'admin'
-                                    ? 'bg-[#C2CEFF] text-[#1C1917] shadow-sm'
-                                    : 'text-[#57534E] hover:text-[#1C1917]'
-                                }`}
-                        >
-                            {adminAutenticado ? (
-                                <Unlock className="w-3.5 h-3.5" />
+                            {vista === 'admin' ? (
+                                <>
+                                    <ArrowLeft className="w-4 h-4" /> Cliente
+                                </>
                             ) : (
-                                <Lock className="w-3.5 h-3.5" />
+                                <>
+                                    <Lock className="w-4 h-4" /> Admin
+                                </>
                             )}
-                            <span>Admin</span>
                         </button>
                     </div>
                 </div>
-            </div>
-        </header>
+            </header>
 
-        {/* CONTENIDO PRINCIPAL */}
-        <main className="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-            {vista === 'cliente' ? (
-                <div className="space-y-6">
-                    {/* INGRESO / TARJETA CLIENTE */}
-                    {!clienteActivo ? (
-                        <div className="bg-white rounded-3xl border border-[#E7E2DC] p-6 sm:p-8 shadow-sm">
-                            <div className="max-w-lg mx-auto text-center">
-                                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FDF1DC] text-[#E64A00] text-xs font-semibold mb-4">
-                                    <Sparkles className="w-3.5 h-3.5" />
-                                    <span>Cada $1.000 sumás {puntosPorCada1000} puntos</span>
-                                </div>
-                                <h1 className="text-2xl sm:text-3xl font-extrabold text-[#1C1917] mb-2">
-                                    Consultá tus puntos y elegí tu premio
-                                </h1>
-                                <p className="text-sm text-[#57534E] mb-6">
-                                    Ingresá tu número de WhatsApp para ver tu saldo, fijar tu meta y canjear
-                                    descuentos o productos gratis.
-                                </p>
+            {/* Contenido principal */}
+            <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 sm:py-8">
+                {cargando ? (
+                    <div className="text-center py-20 text-slate-600 font-medium">
+                        Cargando Catlab Club de Recompensas...
+                    </div>
+                ) : vista === 'cliente' ? (
+                    /* ================= VISTA CLIENTE ================= */
+                    !clienteActivo ? (
+                        <div className="max-w-md mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-[#E64A00]/20">
+                            <div className="w-12 h-12 rounded-2xl bg-[#C2CEFF] flex items-center justify-center mb-4">
+                                <Sparkles className="w-6 h-6 text-[#E64A00]" />
+                            </div>
+                            <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+                                Club de Recompensas
+                            </h1>
+                            <p className="text-sm text-slate-600 mt-1">
+                                Ingresá tu número de WhatsApp para consultar tus puntos, elegir tu meta y canjear premios.
+                            </p>
 
-                                <form
-                                    onSubmit={(e) => handleIngresarCliente(e)}
-                                    className="flex flex-col sm:flex-row gap-2.5"
-                                >
+                            <form onSubmit={handleIngresarCliente} className="mt-6 space-y-3">
+                                <div>
+                                    <label className="block text-xs font-bold uppercase tracking-wide text-slate-500 mb-1">
+                                        Tu número de teléfono
+                                    </label>
                                     <input
                                         type="tel"
                                         placeholder="Ej: 3515551234"
-                                        value={clienteTelInput}
-                                        onChange={(e) => setClienteTelInput(e.target.value)}
-                                        className="flex-1 rounded-2xl border border-[#E7E2DC] bg-[#FAF9F7] px-4 py-3 text-sm text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
+                                        value={telInput}
+                                        onChange={(e) => setTelInput(e.target.value)}
+                                        className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#E64A00]/50 text-base"
                                     />
-                                    <button
-                                        type="submit"
-                                        className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-[#C2CEFF] text-[#1C1917] font-bold text-sm hover:brightness-95 transition"
-                                    >
-                                        <span>Ver mis puntos</span>
-                                        <ArrowRight className="w-4 h-4" />
-                                    </button>
-                                </form>
-
-                                <div className="mt-5 flex flex-wrap items-center justify-center gap-2 text-xs text-[#57534E]">
-                                    <span>Cuentas demo:</span>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleIngresarCliente(null, '3515551234')}
-                                        className="px-2.5 py-1 rounded-lg bg-[#FDF1DC] text-[#E64A00] font-semibold hover:brightness-95 transition"
-                                    >
-                                        Sofía (3515551234)
-                                    </button>
-                                    <button
-                                        type="button"
-                                        onClick={() => handleIngresarCliente(null, '3514449876')}
-                                        className="px-2.5 py-1 rounded-lg bg-[#FDF1DC] text-[#E64A00] font-semibold hover:brightness-95 transition"
-                                    >
-                                        Lucas (3514449876)
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    ) : (
-                        <div className="bg-[#C2CEFF] rounded-3xl p-6 sm:p-8 shadow-sm text-[#1C1917]">
-                            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-                                <div>
-                                    <p className="text-xs font-semibold uppercase tracking-wider text-[#1C1917]/70 mb-1">
-                                        Hola, {clienteActivo.nombre}
-                                    </p>
-                                    <div className="flex items-baseline gap-2">
-                                        <span className="text-4xl sm:text-5xl font-extrabold">
-                                            {clienteActivo.puntos}
-                                        </span>
-                                        <span className="text-sm font-bold text-[#E64A00]">puntos</span>
-                                    </div>
                                 </div>
                                 <button
-                                    type="button"
-                                    onClick={() => setClienteActivoId(null)}
-                                    className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/70 text-[#1C1917] text-xs font-semibold hover:bg-white transition"
+                                    type="submit"
+                                    className="w-full py-3 rounded-2xl bg-[#C2CEFF] hover:bg-[#b0bfff] text-slate-900 font-extrabold border border-[#E64A00]/30 transition flex items-center justify-center gap-2"
                                 >
-                                    <LogOut className="w-3.5 h-3.5" />
-                                    <span>Salir</span>
+                                    <Search className="w-4 h-4" /> Ver mis puntos
                                 </button>
-                            </div>
+                            </form>
 
-                            {/* META A ALCANZAR */}
-                            <div className="mt-6 bg-white/80 backdrop-blur rounded-2xl p-4">
-                                {metaCliente ? (
+                            {(igLimpio || waLimpio) && (
+                                <div className="mt-6 pt-5 border-t border-slate-100 flex items-center justify-center gap-3">
+                                    {igLimpio && (
+                                        <a
+                                            href={linkInstagram}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FDF1DC] text-[#E64A00] text-xs font-bold hover:opacity-90"
+                                        >
+                                            <Instagram className="w-3.5 h-3.5" /> @{igLimpio}
+                                        </a>
+                                    )}
+                                    {waLimpio && (
+                                        <a
+                                            href={linkWhatsappGeneral}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FDF1DC] text-[#E64A00] text-xs font-bold hover:opacity-90"
+                                        >
+                                            <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                                        </a>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    ) : (
+                        <div className="space-y-6">
+                            {/* Tarjeta principal de puntos y meta */}
+                            <div className="rounded-3xl bg-[#C2CEFF] p-6 sm:p-7 border border-[#E64A00]/30 shadow-sm">
+                                <div className="flex flex-wrap items-start justify-between gap-4">
                                     <div>
-                                        <div className="flex items-center justify-between gap-2 mb-2">
-                                            <div className="flex items-center gap-2 text-xs font-bold text-[#1C1917]">
-                                                <Target className="w-4 h-4 text-[#E64A00]" />
-                                                <span>Tu meta: {metaCliente.titulo}</span>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => handleFijarMeta(metaCliente.id)}
-                                                className="text-xs text-[#57534E] hover:text-[#1C1917] font-medium"
-                                            >
-                                                Quitar
-                                            </button>
+                                        <p className="text-xs font-bold uppercase tracking-wide text-[#E64A00]">
+                                            Hola, {clienteActivo.nombre}
+                                        </p>
+                                        <div className="flex items-baseline gap-2 mt-1">
+                                            <span className="text-4xl sm:text-5xl font-black text-slate-900">
+                                                {clienteActivo.puntos_actuales}
+                                            </span>
+                                            <span className="text-sm font-bold text-slate-700">puntos disponibles</span>
                                         </div>
-                                        <div className="w-full h-3 rounded-full bg-[#FDF1DC] overflow-hidden">
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setClienteActivo(null);
+                                            setTelInput('');
+                                            setCanjeConfirmado(null);
+                                        }}
+                                        className="px-3 py-1.5 rounded-xl bg-white/80 hover:bg-white text-xs font-bold text-slate-800 flex items-center gap-1"
+                                    >
+                                        <LogOut className="w-3.5 h-3.5" /> Salir
+                                    </button>
+                                </div>
+
+                                {/* Barra de progreso de la meta elegida */}
+                                {metaActual ? (
+                                    <div className="mt-5 p-4 rounded-2xl bg-[#FDF1DC] border border-[#E64A00]/25">
+                                        <div className="flex items-center justify-between gap-2 text-xs font-bold">
+                                            <span className="flex items-center gap-1.5 text-[#E64A00]">
+                                                <Target className="w-4 h-4" /> Tu meta: {metaActual.titulo}
+                                            </span>
+                                            <span className="text-slate-700">
+                                                {clienteActivo.puntos_actuales} / {metaActual.costo_puntos} pts ({progresoMeta}%)
+                                            </span>
+                                        </div>
+                                        <div className="w-full h-3 rounded-full bg-white mt-2 overflow-hidden border border-[#E64A00]/20">
                                             <div
-                                                className="h-full rounded-full bg-[#E64A00] transition-all duration-500"
+                                                className="h-full bg-[#E64A00] transition-all duration-500"
                                                 style={{ width: `${progresoMeta}%` }}
                                             />
                                         </div>
-                                        <div className="mt-2 flex items-center justify-between text-xs">
-                                            <span className="font-semibold text-[#57534E]">
-                                                {progresoMeta}% completado ({clienteActivo.puntos}/{metaCliente.costoPuntos} pts)
-                                            </span>
-                                            {faltanMeta === 0 ? (
+                                        <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                                            {clienteActivo.puntos_actuales >= metaActual.costo_puntos ? (
                                                 <button
                                                     type="button"
-                                                    onClick={() => handleCanjear(metaCliente)}
-                                                    className="px-3 py-1 rounded-lg bg-[#E64A00] text-white font-bold hover:brightness-110 transition"
+                                                    onClick={() => handleCanjear(metaActual)}
+                                                    className="px-4 py-1.5 rounded-xl bg-[#E64A00] text-[#FDF1DC] text-xs font-extrabold hover:opacity-95"
                                                 >
                                                     ¡Canjear ahora!
                                                 </button>
                                             ) : (
-                                                <span className="font-bold text-[#E64A00]">
-                                                    Te faltan {faltanMeta} pts
-                                                </span>
+                                                <p className="text-xs text-slate-600 font-medium">
+                                                    Te faltan{' '}
+                                                    <span className="font-bold text-[#E64A00]">
+                                                        {metaActual.costo_puntos - clienteActivo.puntos_actuales} pts
+                                                    </span>{' '}
+                                                    para alcanzarla.
+                                                </p>
                                             )}
+                                            <button
+                                                type="button"
+                                                onClick={() => handleFijarMeta(metaActual.id)}
+                                                className="text-xs font-bold text-slate-500 hover:text-slate-800"
+                                            >
+                                                Quitar meta
+                                            </button>
                                         </div>
                                     </div>
                                 ) : (
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-                                        <div className="flex items-center gap-2 text-[#1C1917] font-medium">
-                                            <Target className="w-4 h-4 text-[#E64A00]" />
-                                            <span>Elegí un premio del catálogo para fijarlo como tu meta.</span>
-                                        </div>
-                                        {data.recompensas[0] && (
-                                            <button
-                                                type="button"
-                                                onClick={() => handleFijarMeta(data.recompensas[0].id)}
-                                                className="self-start sm:self-auto px-3 py-1.5 rounded-xl bg-[#FDF1DC] text-[#E64A00] font-semibold hover:brightness-95 transition"
-                                            >
-                                                Sugerir meta
-                                            </button>
-                                        )}
-                                    </div>
+                                    <p className="mt-4 text-xs sm:text-sm font-medium text-slate-800">
+                                        Elegí cualquier premio del catálogo y tocá <strong>"Fijar como meta"</strong> para seguir tu progreso.
+                                    </p>
                                 )}
                             </div>
-                        </div>
-                    )}
 
-                    {/* CATÁLOGO DE RECOMPENSAS */}
-                    <section>
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-                            <div>
-                                <h2 className="text-lg font-extrabold text-[#1C1917]">
-                                    Catálogo de Recompensas
-                                </h2>
-                                <p className="text-xs text-[#57534E]">
-                                    Descuentos y productos exclusivos para canjear con tus puntos.
-                                </p>
-                            </div>
+                            {/* Modal / Banner de código de canje */}
+                            {canjeConfirmado && (
+                                <div className="p-5 rounded-3xl bg-white border-2 border-[#E64A00] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div>
+                                        <p className="text-xs font-bold uppercase text-[#E64A00]">
+                                            ¡Canje confirmado!
+                                        </p>
+                                        <h3 className="text-lg font-extrabold text-slate-900">
+                                            {canjeConfirmado.titulo}
+                                        </h3>
+                                        <p className="text-sm text-slate-600 mt-0.5">
+                                            Tu código único es:{' '}
+                                            <span className="font-mono font-black text-slate-900 bg-[#FDF1DC] px-2 py-0.5 rounded-lg border border-[#E64A00]/30">
+                                                {canjeConfirmado.codigo}
+                                            </span>
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2">
+                                        <a
+                                            href={`https://wa.me/${waLimpio}?text=${encodeURIComponent(
+                                                `¡Hola Catlab! Canjeé "${canjeConfirmado.titulo}" (${canjeConfirmado.puntos} pts). Mi código es: ${canjeConfirmado.codigo}. Tel: ${clienteActivo.telefono}`
+                                            )}`}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="px-4 py-2.5 rounded-2xl bg-[#E64A00] text-[#FDF1DC] text-sm font-extrabold flex items-center gap-2 hover:opacity-95"
+                                        >
+                                            <MessageCircle className="w-4 h-4" /> Enviar por WhatsApp
+                                        </a>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCanjeConfirmado(null)}
+                                            className="p-2.5 rounded-2xl bg-slate-100 text-slate-600 hover:bg-slate-200"
+                                        >
+                                            <X className="w-4 h-4" />
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
 
-                            <div className="flex items-center gap-1.5 bg-white border border-[#E7E2DC] p-1 rounded-xl self-start">
+                            {/* Pestañas Cliente */}
+                            <div className="flex gap-2 border-b border-[#E64A00]/20 pb-2">
                                 {[
-                                    { id: 'todos', label: 'Todos' },
-                                    { id: 'descuento', label: 'Descuentos' },
-                                    { id: 'producto', label: 'Productos' },
-                                ].map((f) => (
+                                    { id: 'catalogo', label: 'Catálogo', icon: Gift },
+                                    { id: 'canjes', label: 'Mis canjes', icon: Tag },
+                                    { id: 'historial', label: 'Movimientos', icon: Clock },
+                                ].map(({ id, label, icon: Icon }) => (
                                     <button
-                                        key={f.id}
+                                        key={id}
                                         type="button"
-                                        onClick={() => setFiltroTipo(f.id)}
-                                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${filtroTipo === f.id
-                                                ? 'bg-[#C2CEFF] text-[#1C1917]'
-                                                : 'text-[#57534E] hover:text-[#1C1917]'
+                                        onClick={() => setTabCliente(id)}
+                                        className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition ${tabCliente === id
+                                                ? 'bg-[#C2CEFF] text-slate-900 border border-[#E64A00]/30'
+                                                : 'text-slate-600 hover:bg-white'
                                             }`}
                                     >
-                                        {f.label}
+                                        <Icon className="w-4 h-4" /> {label}
                                     </button>
                                 ))}
                             </div>
-                        </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            {recompensasVisibles.map((r) => {
-                                const esMeta = clienteActivo?.metaId === r.id;
-                                const alcanza = clienteActivo ? clienteActivo.puntos >= r.costoPuntos : false;
-                                const sinStock = r.stock <= 0;
-
-                                return (
-                                    <div
-                                        key={r.id}
-                                        className={`bg-white rounded-2xl p-5 border-2 transition flex flex-col justify-between shadow-sm ${esMeta ? 'border-[#E64A00]' : 'border-[#E7E2DC]'
-                                            }`}
-                                    >
-                                        <div>
-                                            <div className="flex items-start justify-between gap-2 mb-3">
-                                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FDF1DC] text-[#E64A00] text-[11px] font-bold uppercase">
-                                                    {r.tipo === 'descuento' ? (
-                                                        <Tag className="w-3 h-3" />
-                                                    ) : (
-                                                        <Gift className="w-3 h-3" />
-                                                    )}
-                                                    <span>{r.tipo}</span>
-                                                </span>
-                                                <span className="text-sm font-extrabold text-[#1C1917] bg-[#C2CEFF] px-2.5 py-1 rounded-xl">
-                                                    {r.costoPuntos} pts
-                                                </span>
-                                            </div>
-
-                                            <h3 className="font-bold text-base text-[#1C1917] mb-1">{r.titulo}</h3>
-                                            <p className="text-xs text-[#57534E] mb-3">{r.descripcion}</p>
-                                            <p className="text-[11px] font-medium text-[#57534E] mb-4">
-                                                {sinStock ? 'Sin stock' : `Stock disponible: ${r.stock}`}
-                                            </p>
+                            {tabCliente === 'catalogo' && (
+                                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                    {recompensasActivas.length === 0 ? (
+                                        <div className="col-span-full text-center py-12 bg-white rounded-3xl border border-[#E64A00]/15 text-slate-500 text-sm">
+                                            Todavía no hay premios cargados en el catálogo.
                                         </div>
+                                    ) : (
+                                        recompensasActivas.map((rec) => {
+                                            const alcanza = clienteActivo.puntos_actuales >= rec.costo_puntos;
+                                            const esMeta = clienteActivo.meta_recompensa_id === rec.id;
+                                            const sinStock = rec.stock <= 0;
 
-                                        <div className="flex items-center gap-2 pt-3 border-t border-[#F3F0EC]">
-                                            {clienteActivo && (
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleFijarMeta(r.id)}
-                                                    className={`flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition ${esMeta
-                                                            ? 'bg-[#FDF1DC] text-[#E64A00]'
-                                                            : 'bg-[#FAF9F7] border border-[#E7E2DC] text-[#1C1917] hover:bg-[#FDF1DC] hover:text-[#E64A00]'
+                                            return (
+                                                <div
+                                                    key={rec.id}
+                                                    className={`bg-white rounded-3xl overflow-hidden flex flex-col border transition shadow-sm ${esMeta
+                                                            ? 'border-[#E64A00] ring-2 ring-[#C2CEFF]'
+                                                            : 'border-[#E64A00]/20'
                                                         }`}
                                                 >
-                                                    <Target className="w-3.5 h-3.5" />
-                                                    <span>{esMeta ? 'Tu meta' : 'Fijar como meta'}</span>
-                                                </button>
-                                            )}
-                                            <button
-                                                type="button"
-                                                disabled={!clienteActivo || !alcanza || sinStock}
-                                                onClick={() => handleCanjear(r)}
-                                                className={`flex-1 px-3 py-2 rounded-xl text-xs font-bold transition ${!clienteActivo || !alcanza || sinStock
-                                                        ? 'bg-[#F3F0EC] text-[#A8A29E] cursor-not-allowed'
-                                                        : 'bg-[#C2CEFF] text-[#1C1917] hover:brightness-95'
-                                                    }`}
-                                            >
-                                                {sinStock
-                                                    ? 'Agotado'
-                                                    : !clienteActivo
-                                                        ? 'Ingresá tu tel.'
-                                                        : alcanza
-                                                            ? 'Canjear'
-                                                            : `Faltan ${r.costoPuntos - clienteActivo.puntos} pts`}
-                                            </button>
-                                        </div>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </section>
-
-                    {/* HISTORIAL DEL CLIENTE */}
-                    {clienteActivo && (
-                        <section className="bg-white rounded-2xl border border-[#E7E2DC] p-5 sm:p-6 shadow-sm">
-                            <h2 className="text-base font-extrabold text-[#1C1917] mb-3">
-                                Tu historial de movimientos
-                            </h2>
-                            {movimientosCliente.length === 0 ? (
-                                <p className="text-xs text-[#57534E]">Todavía no tenés movimientos registrados.</p>
-                            ) : (
-                                <div className="divide-y divide-[#F3F0EC]">
-                                    {movimientosCliente.map((m) => (
-                                        <div key={m.id} className="py-3 flex items-center justify-between gap-3">
-                                            <div>
-                                                <p className="text-sm font-semibold text-[#1C1917]">{m.nota}</p>
-                                                <p className="text-xs text-[#57534E]">
-                                                    {m.fecha}
-                                                    {m.monto > 0 ? ` · $${m.monto.toLocaleString('es-AR')}` : ''}
-                                                </p>
-                                            </div>
-                                            <span
-                                                className={`text-sm font-extrabold ${m.puntos >= 0 ? 'text-[#E64A00]' : 'text-[#57534E]'
-                                                    }`}
-                                            >
-                                                {m.puntos >= 0 ? `+${m.puntos}` : m.puntos} pts
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            )}
-                        </section>
-                    )}
-
-                    {/* ACCESOS RÁPIDOS REDES EN MOBILE */}
-                    <div className="flex sm:hidden items-center justify-center gap-3 pt-2">
-                        <a
-                            href={instagramLink}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#FDF1DC] text-[#E64A00] text-sm font-semibold"
-                        >
-                            <Instagram className="w-4 h-4" />
-                            <span>Instagram</span>
-                        </a>
-                        <a
-                            href={whatsappLinkGeneral}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="flex-1 inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#C2CEFF] text-[#1C1917] text-sm font-semibold"
-                        >
-                            <MessageCircle className="w-4 h-4" />
-                            <span>WhatsApp</span>
-                        </a>
-                    </div>
-                </div>
-            ) : (
-                /* ================= VISTA ADMIN ================= */
-                <div>
-                    {!adminAutenticado ? (
-                        <div className="max-w-sm mx-auto bg-white rounded-3xl border border-[#E7E2DC] p-6 sm:p-8 shadow-sm text-center mt-8">
-                            <div className="w-12 h-12 rounded-2xl bg-[#C2CEFF] text-[#1C1917] flex items-center justify-center mx-auto mb-4">
-                                <Lock className="w-6 h-6" />
-                            </div>
-                            <h1 className="text-xl font-extrabold text-[#1C1917] mb-1">Panel Administrador</h1>
-                            <p className="text-xs text-[#57534E] mb-5">
-                                Ingresá tu PIN para gestionar compras, canjes y catálogo. (Demo: 3854)
-                            </p>
-                            <form onSubmit={handleLoginAdmin} className="space-y-3">
-                                <input
-                                    type="password"
-                                    inputMode="numeric"
-                                    placeholder="PIN de 4 dígitos"
-                                    value={pinInput}
-                                    onChange={(e) => setPinInput(e.target.value)}
-                                    className="w-full text-center tracking-[0.3em] text-lg rounded-2xl border border-[#E7E2DC] bg-[#FAF9F7] px-4 py-3 focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                />
-                                <button
-                                    type="submit"
-                                    className="w-full py-3 rounded-2xl bg-[#C2CEFF] text-[#1C1917] font-bold text-sm hover:brightness-95 transition"
-                                >
-                                    Ingresar
-                                </button>
-                            </form>
-                        </div>
-                    ) : (
-                        <div className="space-y-6">
-                            {/* TABS ADMIN */}
-                            <div className="flex flex-wrap items-center justify-between gap-3">
-                                <div className="flex flex-wrap items-center gap-1.5 bg-white border border-[#E7E2DC] p-1 rounded-2xl">
-                                    {[
-                                        { id: 'compras', label: 'Cargar Compra', icon: ShoppingBag },
-                                        { id: 'canjes', label: 'Canjes', icon: CheckCircle2 },
-                                        { id: 'catalogo', label: 'Catálogo', icon: Gift },
-                                        { id: 'config', label: 'Configuración', icon: Settings },
-                                    ].map((t) => {
-                                        const Icon = t.icon;
-                                        return (
-                                            <button
-                                                key={t.id}
-                                                type="button"
-                                                onClick={() => setTabAdmin(t.id)}
-                                                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition ${tabAdmin === t.id
-                                                        ? 'bg-[#C2CEFF] text-[#1C1917]'
-                                                        : 'text-[#57534E] hover:text-[#1C1917]'
-                                                    }`}
-                                            >
-                                                <Icon className="w-3.5 h-3.5" />
-                                                <span>{t.label}</span>
-                                            </button>
-                                        );
-                                    })}
-                                </div>
-
-                                <button
-                                    type="button"
-                                    onClick={() => setAdminAutenticado(false)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E7E2DC] text-xs font-semibold text-[#57534E] hover:text-[#1C1917]"
-                                >
-                                    <LogOut className="w-3.5 h-3.5" />
-                                    <span>Bloquear</span>
-                                </button>
-                            </div>
-
-                            {/* TAB: CARGAR COMPRA */}
-                            {tabAdmin === 'compras' && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <form
-                                        onSubmit={handleRegistrarCompra}
-                                        className="bg-white rounded-2xl border border-[#E7E2DC] p-6 shadow-sm space-y-4"
-                                    >
-                                        <h2 className="text-base font-extrabold text-[#1C1917]">
-                                            Registrar nueva compra
-                                        </h2>
-                                        <div>
-                                            <label className="block text-xs font-medium text-[#57534E] mb-1">
-                                                Teléfono del cliente
-                                            </label>
-                                            <input
-                                                type="tel"
-                                                required
-                                                placeholder="Ej: 3515551234"
-                                                value={compraTel}
-                                                onChange={(e) => setCompraTel(e.target.value)}
-                                                className="w-full rounded-xl border border-[#E7E2DC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-medium text-[#57534E] mb-1">
-                                                Nombre (si es cliente nuevo)
-                                            </label>
-                                            <input
-                                                type="text"
-                                                placeholder="Ej: Martina Gómez"
-                                                value={compraNombre}
-                                                onChange={(e) => setCompraNombre(e.target.value)}
-                                                className="w-full rounded-xl border border-[#E7E2DC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-medium text-[#57534E] mb-1">
-                                                Monto gastado (ARS)
-                                            </label>
-                                            <input
-                                                type="number"
-                                                required
-                                                min="1"
-                                                placeholder="Ej: 25000"
-                                                value={compraMonto}
-                                                onChange={(e) => setCompraMonto(e.target.value)}
-                                                className="w-full rounded-xl border border-[#E7E2DC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                            {Number(compraMonto) > 0 && (
-                                                <p className="text-xs font-semibold text-[#E64A00] mt-1">
-                                                    Sumará +{Math.floor((Number(compraMonto) / 1000) * puntosPorCada1000)}{' '}
-                                                    puntos
-                                                </p>
-                                            )}
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-medium text-[#57534E] mb-1">
-                                                Nota / detalle (opcional)
-                                            </label>
-                                            <input
-                                                type="text"
-                                                placeholder="Ej: Remera + tote bag"
-                                                value={compraNota}
-                                                onChange={(e) => setCompraNota(e.target.value)}
-                                                className="w-full rounded-xl border border-[#E7E2DC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                        </div>
-                                        <button
-                                            type="submit"
-                                            className="w-full py-2.5 rounded-xl bg-[#C2CEFF] text-[#1C1917] font-bold text-sm hover:brightness-95 transition"
-                                        >
-                                            Sumar puntos
-                                        </button>
-                                    </form>
-
-                                    <div className="bg-white rounded-2xl border border-[#E7E2DC] p-6 shadow-sm">
-                                        <div className="flex items-center gap-2 mb-4">
-                                            <Users className="w-4 h-4 text-[#E64A00]" />
-                                            <h2 className="text-base font-extrabold text-[#1C1917]">
-                                                Clientes ({data.clientes.length})
-                                            </h2>
-                                        </div>
-                                        <div className="divide-y divide-[#F3F0EC] max-h-80 overflow-y-auto">
-                                            {data.clientes.map((c) => (
-                                                <div key={c.id} className="py-3 flex items-center justify-between gap-2">
-                                                    <div>
-                                                        <p className="text-sm font-bold text-[#1C1917]">{c.nombre}</p>
-                                                        <p className="text-xs text-[#57534E]">{c.telefono}</p>
-                                                    </div>
-                                                    <span className="px-2.5 py-1 rounded-xl bg-[#FDF1DC] text-[#E64A00] text-xs font-extrabold">
-                                                        {c.puntos} pts
-                                                    </span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* TAB: CANJES */}
-                            {tabAdmin === 'canjes' && (
-                                <div className="bg-white rounded-2xl border border-[#E7E2DC] p-6 shadow-sm space-y-4">
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                        <h2 className="text-base font-extrabold text-[#1C1917]">
-                                            Validar canjes
-                                        </h2>
-                                        <div className="relative">
-                                            <Search className="w-4 h-4 text-[#A8A29E] absolute left-3 top-1/2 -translate-y-1/2" />
-                                            <input
-                                                type="text"
-                                                placeholder="Buscar código o cliente..."
-                                                value={busquedaCanje}
-                                                onChange={(e) => setBusquedaCanje(e.target.value)}
-                                                className="pl-9 pr-3 py-2 rounded-xl border border-[#E7E2DC] text-xs focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    {canjesFiltrados.length === 0 ? (
-                                        <p className="text-xs text-[#57534E]">No hay canjes para mostrar.</p>
-                                    ) : (
-                                        <div className="divide-y divide-[#F3F0EC]">
-                                            {canjesFiltrados.map((k) => (
-                                                <div
-                                                    key={k.id}
-                                                    className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                                                >
-                                                    <div>
-                                                        <div className="flex items-center gap-2 mb-0.5">
-                                                            <span className="font-mono text-xs font-bold bg-[#FDF1DC] text-[#E64A00] px-2 py-0.5 rounded-lg">
-                                                                {k.codigo}
+                                                    <div className="h-40 bg-[#C2CEFF]/35 flex items-center justify-center relative overflow-hidden">
+                                                        {rec.imagen_url ? (
+                                                            <img
+                                                                src={rec.imagen_url}
+                                                                alt={rec.titulo}
+                                                                className="w-full h-full object-cover"
+                                                            />
+                                                        ) : (
+                                                            <Gift className="w-12 h-12 text-[#E64A00]/60" />
+                                                        )}
+                                                        <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-[#FDF1DC] border border-[#E64A00]/30 text-[11px] font-extrabold text-[#E64A00] uppercase">
+                                                            {rec.tipo === 'descuento' ? 'Descuento' : 'Producto'}
+                                                        </span>
+                                                        {esMeta && (
+                                                            <span className="absolute top-3 right-3 px-2.5 py-1 rounded-full bg-[#E64A00] text-[#FDF1DC] text-[11px] font-extrabold flex items-center gap-1">
+                                                                <Target className="w-3 h-3" /> Meta
                                                             </span>
-                                                            <span className="text-sm font-bold text-[#1C1917]">
-                                                                {k.recompensaTitulo}
+                                                        )}
+                                                    </div>
+
+                                                    <div className="p-4 flex-1 flex flex-col">
+                                                        <h3 className="font-extrabold text-slate-900">{rec.titulo}</h3>
+                                                        {rec.descripcion && (
+                                                            <p className="text-xs text-slate-600 mt-1 line-clamp-2">
+                                                                {rec.descripcion}
+                                                            </p>
+                                                        )}
+                                                        <div className="mt-3 flex items-center justify-between text-xs">
+                                                            <span className="font-black text-[#E64A00] bg-[#FDF1DC] px-2.5 py-1 rounded-xl border border-[#E64A00]/25">
+                                                                {rec.costo_puntos} pts
+                                                            </span>
+                                                            <span className="text-slate-500 font-semibold">
+                                                                {sinStock ? 'Sin stock' : `Stock: ${rec.stock}`}
                                                             </span>
                                                         </div>
-                                                        <p className="text-xs text-[#57534E]">
-                                                            {k.clienteNombre} ({k.clienteTelefono}) · {k.fecha}
-                                                        </p>
+
+                                                        <div className="mt-4 pt-3 border-t border-slate-100 flex flex-col gap-2 mt-auto">
+                                                            <button
+                                                                type="button"
+                                                                disabled={!alcanza || sinStock}
+                                                                onClick={() => handleCanjear(rec)}
+                                                                className={`w-full py-2 rounded-xl text-xs font-extrabold transition ${alcanza && !sinStock
+                                                                        ? 'bg-[#C2CEFF] hover:bg-[#b0bfff] text-slate-900 border border-[#E64A00]/30'
+                                                                        : 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                                                    }`}
+                                                            >
+                                                                {sinStock ? 'Sin stock' : alcanza ? 'Canjear premio' : 'Te faltan puntos'}
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleFijarMeta(rec.id)}
+                                                                className={`w-full py-1.5 rounded-xl text-xs font-bold border transition ${esMeta
+                                                                        ? 'border-[#E64A00] text-[#E64A00] bg-[#FDF1DC]/60'
+                                                                        : 'border-slate-200 text-slate-600 hover:bg-[#FDF1DC]/60'
+                                                                    }`}
+                                                            >
+                                                                {esMeta ? 'Quitar meta' : 'Fijar como meta'}
+                                                            </button>
+                                                        </div>
                                                     </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleToggleEstadoCanje(k.id)}
-                                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold transition self-start sm:self-auto ${k.estado === 'entregado'
-                                                                ? 'bg-[#FDF1DC] text-[#E64A00]'
-                                                                : 'bg-[#C2CEFF] text-[#1C1917]'
-                                                            }`}
-                                                    >
-                                                        {k.estado === 'entregado' ? (
-                                                            <>
-                                                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                                                <span>Entregado</span>
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <Clock className="w-3.5 h-3.5" />
-                                                                <span>Marcar entregado</span>
-                                                            </>
-                                                        )}
-                                                    </button>
                                                 </div>
-                                            ))}
-                                        </div>
+                                            );
+                                        })
                                     )}
                                 </div>
                             )}
 
-                            {/* TAB: CATÁLOGO */}
-                            {tabAdmin === 'catalogo' && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                    <form
-                                        onSubmit={handleGuardarRecompensa}
-                                        className="bg-white rounded-2xl border border-[#E7E2DC] p-6 shadow-sm space-y-3"
-                                    >
-                                        <h2 className="text-base font-extrabold text-[#1C1917]">
-                                            {editRecompensaId ? 'Editar recompensa' : 'Nueva recompensa'}
-                                        </h2>
+                            {tabCliente === 'canjes' && (
+                                <div className="space-y-3">
+                                    {canjesCliente.length === 0 ? (
+                                        <div className="text-center py-12 bg-white rounded-3xl border border-[#E64A00]/15 text-slate-500 text-sm">
+                                            Todavía no realizaste canjes.
+                                        </div>
+                                    ) : (
+                                        canjesCliente.map((c) => {
+                                            const rec = recompensas.find((r) => r.id === c.recompensa_id);
+                                            return (
+                                                <div
+                                                    key={c.id}
+                                                    className="bg-white p-4 rounded-2xl border border-[#E64A00]/20 flex flex-wrap items-center justify-between gap-3"
+                                                >
+                                                    <div>
+                                                        <p className="font-extrabold text-slate-900">
+                                                            {rec?.titulo || 'Premio'}
+                                                        </p>
+                                                        <p className="text-xs text-slate-500">
+                                                            Código: <span className="font-mono font-bold text-slate-800">{c.codigo_unico}</span> · {formatFecha(c.fecha)}
+                                                        </p>
+                                                    </div>
+                                                    <span
+                                                        className={`px-3 py-1 rounded-full text-xs font-extrabold uppercase ${c.estado === 'entregado'
+                                                                ? 'bg-emerald-100 text-emerald-700'
+                                                                : 'bg-[#FDF1DC] text-[#E64A00] border border-[#E64A00]/30'
+                                                            }`}
+                                                    >
+                                                        {c.estado}
+                                                    </span>
+                                                </div>
+                                            );
+                                        })
+                                    )}
+                                </div>
+                            )}
+
+                            {tabCliente === 'historial' && (
+                                <div className="space-y-2">
+                                    {movimientosCliente.length === 0 ? (
+                                        <div className="text-center py-12 bg-white rounded-3xl border border-[#E64A00]/15 text-slate-500 text-sm">
+                                            Todavía no tenés movimientos registrados.
+                                        </div>
+                                    ) : (
+                                        movimientosCliente.map((m) => (
+                                            <div
+                                                key={m.id}
+                                                className="bg-white p-4 rounded-2xl border border-[#E64A00]/15 flex items-center justify-between gap-3"
+                                            >
+                                                <div>
+                                                    <p className="text-sm font-bold text-slate-900">{m.nota || m.tipo}</p>
+                                                    <p className="text-xs text-slate-500">{formatFecha(m.fecha)}</p>
+                                                </div>
+                                                <span
+                                                    className={`text-sm font-black ${m.puntos >= 0 ? 'text-emerald-600' : 'text-[#E64A00]'
+                                                        }`}
+                                                >
+                                                    {m.puntos >= 0 ? `+${m.puntos}` : m.puntos} pts
+                                                </span>
+                                            </div>
+                                        ))
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )
+                ) : !adminAutenticado ? (
+                    /* ================= LOGIN ADMIN (SIN DEMO) ================= */
+                    <div className="max-w-sm mx-auto bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-[#E64A00]/20">
+                        <div className="w-12 h-12 rounded-2xl bg-[#C2CEFF] flex items-center justify-center mb-4">
+                            <Lock className="w-6 h-6 text-[#E64A00]" />
+                        </div>
+                        <h2 className="text-xl font-extrabold text-slate-900">Panel Administrador</h2>
+                        <p className="text-xs text-slate-600 mt-1">
+                            Ingresá tu PIN de administrador para gestionar compras, catálogo y canjes.
+                        </p>
+                        <form onSubmit={handleLoginAdmin} className="mt-5 space-y-3">
+                            <input
+                                type="password"
+                                placeholder="PIN"
+                                value={pinInput}
+                                onChange={(e) => setPinInput(e.target.value)}
+                                className="w-full px-4 py-3 rounded-2xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#E64A00]/50 text-center tracking-widest font-bold"
+                            />
+                            <button
+                                type="submit"
+                                className="w-full py-3 rounded-2xl bg-[#C2CEFF] hover:bg-[#b0bfff] text-slate-900 font-extrabold border border-[#E64A00]/30 transition"
+                            >
+                                Ingresar
+                            </button>
+                        </form>
+                    </div>
+                ) : (
+                    /* ================= PANEL ADMIN ================= */
+                    <div className="space-y-6">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                            <div>
+                                <h2 className="text-2xl font-extrabold text-slate-900">Panel Admin</h2>
+                                <p className="text-xs text-slate-600">
+                                    Regla actual: cada $1.000 = <strong>{config.puntos_por_mil} pts</strong>
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => setAdminAutenticado(false)}
+                                className="px-3 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 flex items-center gap-1.5 hover:bg-slate-50"
+                            >
+                                <LogOut className="w-4 h-4" /> Cerrar sesión
+                            </button>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 border-b border-[#E64A00]/20 pb-2">
+                            {[
+                                { id: 'compras', label: 'Cargar compra', icon: Plus },
+                                { id: 'canjes', label: 'Canjes', icon: Tag },
+                                { id: 'catalogo', label: 'Catálogo', icon: Package },
+                                { id: 'config', label: 'Configuración', icon: Settings },
+                            ].map(({ id, label, icon: Icon }) => (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    onClick={() => setTabAdmin(id)}
+                                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 transition ${tabAdmin === id
+                                            ? 'bg-[#C2CEFF] text-slate-900 border border-[#E64A00]/30'
+                                            : 'text-slate-600 hover:bg-white'
+                                        }`}
+                                >
+                                    <Icon className="w-4 h-4" /> {label}
+                                </button>
+                            ))}
+                        </div>
+
+                        {tabAdmin === 'compras' && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <form
+                                    onSubmit={handleRegistrarCompra}
+                                    className="bg-white p-6 rounded-3xl border border-[#E64A00]/20 space-y-4"
+                                >
+                                    <h3 className="font-extrabold text-slate-900">Registrar nueva compra</h3>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 mb-1">
+                                            Teléfono del cliente *
+                                        </label>
+                                        <input
+                                            type="tel"
+                                            required
+                                            placeholder="3515551234"
+                                            value={compraTel}
+                                            onChange={(e) => setCompraTel(e.target.value)}
+                                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 mb-1">
+                                            Nombre (si es cliente nuevo)
+                                        </label>
                                         <input
                                             type="text"
+                                            placeholder="Ej: Sofía"
+                                            value={compraNombre}
+                                            onChange={(e) => setCompraNombre(e.target.value)}
+                                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                        />
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 mb-1">
+                                            Monto gastado en pesos ($) *
+                                        </label>
+                                        <input
+                                            type="number"
                                             required
-                                            placeholder="Título del premio"
-                                            value={recTitulo}
-                                            onChange={(e) => setRecTitulo(e.target.value)}
-                                            className="w-full rounded-xl border border-[#E7E2DC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
+                                            min="1"
+                                            placeholder="15000"
+                                            value={compraMonto}
+                                            onChange={(e) => setCompraMonto(e.target.value)}
+                                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
                                         />
-                                        <textarea
-                                            rows={2}
-                                            placeholder="Descripción breve"
-                                            value={recDesc}
-                                            onChange={(e) => setRecDesc(e.target.value)}
-                                            className="w-full rounded-xl border border-[#E7E2DC] px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
+                                        {Number(compraMonto) > 0 && (
+                                            <p className="text-xs font-bold text-[#E64A00] mt-1">
+                                                Sumará +
+                                                {Math.floor((Number(compraMonto) / 1000) * (Number(config.puntos_por_mil) || 10))}{' '}
+                                                puntos
+                                            </p>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-600 mb-1">
+                                            Nota (opcional)
+                                        </label>
+                                        <input
+                                            type="text"
+                                            placeholder="Ej: Remera + accesorio"
+                                            value={compraNota}
+                                            onChange={(e) => setCompraNota(e.target.value)}
+                                            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
                                         />
-                                        <div className="grid grid-cols-3 gap-2">
-                                            <select
-                                                value={recTipo}
-                                                onChange={(e) => setRecTipo(e.target.value)}
-                                                className="rounded-xl border border-[#E7E2DC] px-2 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
+                                    </div>
+                                    <button
+                                        type="submit"
+                                        className="w-full py-3 rounded-2xl bg-[#C2CEFF] hover:bg-[#b0bfff] text-slate-900 font-extrabold border border-[#E64A00]/30"
+                                    >
+                                        Sumar puntos
+                                    </button>
+                                </form>
+
+                                <div className="bg-white p-6 rounded-3xl border border-[#E64A00]/20">
+                                    <h3 className="font-extrabold text-slate-900 mb-3">
+                                        Clientes registrados ({clientes.length})
+                                    </h3>
+                                    <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
+                                        {clientes.length === 0 ? (
+                                            <p className="text-sm text-slate-500">Aún no hay clientes cargados.</p>
+                                        ) : (
+                                            clientes.map((cli) => (
+                                                <div
+                                                    key={cli.id}
+                                                    className="p-3 rounded-2xl bg-[#FDF1DC]/50 border border-[#E64A00]/15 flex items-center justify-between gap-2"
+                                                >
+                                                    <div>
+                                                        <p className="text-sm font-bold text-slate-900">{cli.nombre}</p>
+                                                        <p className="text-xs text-slate-500">{cli.telefono}</p>
+                                                    </div>
+                                                    <span className="text-xs font-black text-[#E64A00] bg-white px-2.5 py-1 rounded-xl border border-[#E64A00]/20">
+                                                        {cli.puntos_actuales} pts
+                                                    </span>
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {tabAdmin === 'canjes' && (
+                            <div className="space-y-3">
+                                {canjes.length === 0 ? (
+                                    <div className="bg-white p-8 rounded-3xl border border-[#E64A00]/20 text-center text-sm text-slate-500">
+                                        No hay canjes registrados todavía.
+                                    </div>
+                                ) : (
+                                    canjes.map((c) => {
+                                        const cli = clientes.find((x) => x.id === c.cliente_id);
+                                        const rec = recompensas.find((x) => x.id === c.recompensa_id);
+                                        return (
+                                            <div
+                                                key={c.id}
+                                                className="bg-white p-4 rounded-2xl border border-[#E64A00]/20 flex flex-wrap items-center justify-between gap-3"
                                             >
-                                                <option value="producto">Producto</option>
-                                                <option value="descuento">Descuento</option>
-                                            </select>
+                                                <div>
+                                                    <p className="font-extrabold text-slate-900">
+                                                        {rec?.titulo || 'Premio'} ·{' '}
+                                                        <span className="font-mono text-[#E64A00]">{c.codigo_unico}</span>
+                                                    </p>
+                                                    <p className="text-xs text-slate-600">
+                                                        {cli?.nombre || 'Cliente'} ({cli?.telefono || '-'}) · {formatFecha(c.fecha)}
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        handleCambiarEstadoCanje(
+                                                            c.id,
+                                                            c.estado === 'entregado' ? 'pendiente' : 'entregado'
+                                                        )
+                                                    }
+                                                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold flex items-center gap-1.5 transition ${c.estado === 'entregado'
+                                                            ? 'bg-emerald-100 text-emerald-700'
+                                                            : 'bg-[#C2CEFF] text-slate-900 border border-[#E64A00]/30'
+                                                        }`}
+                                                >
+                                                    <CheckCircle2 className="w-4 h-4" />
+                                                    {c.estado === 'entregado' ? 'Entregado' : 'Marcar entregado'}
+                                                </button>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+                        )}
+
+                        {tabAdmin === 'catalogo' && (
+                            <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
+                                <form
+                                    onSubmit={handleGuardarRecompensa}
+                                    className="lg:col-span-2 bg-white p-6 rounded-3xl border border-[#E64A00]/20 space-y-3 h-fit"
+                                >
+                                    <h3 className="font-extrabold text-slate-900">
+                                        {editandoRecompensa ? 'Editar premio' : 'Nuevo premio'}
+                                    </h3>
+                                    <input
+                                        type="text"
+                                        required
+                                        placeholder="Título del premio"
+                                        value={formRec.titulo}
+                                        onChange={(e) => setFormRec({ ...formRec, titulo: e.target.value })}
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                    />
+                                    <textarea
+                                        placeholder="Descripción corta"
+                                        rows={2}
+                                        value={formRec.descripcion}
+                                        onChange={(e) => setFormRec({ ...formRec, descripcion: e.target.value })}
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                    />
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <select
+                                            value={formRec.tipo}
+                                            onChange={(e) => setFormRec({ ...formRec, tipo: e.target.value })}
+                                            className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
+                                        >
+                                            <option value="producto">Producto</option>
+                                            <option value="descuento">Descuento</option>
+                                        </select>
+                                        <input
+                                            type="number"
+                                            required
+                                            min="1"
+                                            placeholder="Puntos"
+                                            value={formRec.costo_puntos}
+                                            onChange={(e) => setFormRec({ ...formRec, costo_puntos: e.target.value })}
+                                            className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                        />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            placeholder="Stock"
+                                            value={formRec.stock}
+                                            onChange={(e) => setFormRec({ ...formRec, stock: e.target.value })}
+                                            className="px-3 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                        />
+                                        <label className="flex items-center gap-2 text-xs font-bold text-slate-700 px-2">
                                             <input
-                                                type="number"
-                                                required
-                                                min="1"
-                                                placeholder="Puntos"
-                                                value={recCosto}
-                                                onChange={(e) => setRecCosto(e.target.value)}
-                                                className="rounded-xl border border-[#E7E2DC] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
+                                                type="checkbox"
+                                                checked={formRec.activa}
+                                                onChange={(e) => setFormRec({ ...formRec, activa: e.target.checked })}
                                             />
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                placeholder="Stock"
-                                                value={recStock}
-                                                onChange={(e) => setRecStock(e.target.value)}
-                                                className="rounded-xl border border-[#E7E2DC] px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                        </div>
-                                        <div className="flex gap-2">
+                                            Activo
+                                        </label>
+                                    </div>
+                                    <input
+                                        type="url"
+                                        placeholder="URL de foto (opcional)"
+                                        value={formRec.imagen_url}
+                                        onChange={(e) => setFormRec({ ...formRec, imagen_url: e.target.value })}
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                    />
+                                    <div className="flex gap-2">
+                                        <button
+                                            type="submit"
+                                            className="flex-1 py-2.5 rounded-xl bg-[#C2CEFF] hover:bg-[#b0bfff] text-slate-900 text-sm font-extrabold border border-[#E64A00]/30"
+                                        >
+                                            {editandoRecompensa ? 'Guardar cambios' : 'Agregar premio'}
+                                        </button>
+                                        {editandoRecompensa && (
                                             <button
-                                                type="submit"
-                                                className="flex-1 py-2.5 rounded-xl bg-[#C2CEFF] text-[#1C1917] font-bold text-sm hover:brightness-95 transition"
+                                                type="button"
+                                                onClick={() => {
+                                                    setEditandoRecompensa(null);
+                                                    setFormRec({
+                                                        titulo: '',
+                                                        descripcion: '',
+                                                        tipo: 'producto',
+                                                        costo_puntos: '',
+                                                        stock: '10',
+                                                        imagen_url: '',
+                                                        activa: true,
+                                                    });
+                                                }}
+                                                className="px-3 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold"
                                             >
-                                                {editRecompensaId ? 'Guardar cambios' : 'Agregar premio'}
+                                                Cancelar
                                             </button>
-                                            {editRecompensaId && (
+                                        )}
+                                    </div>
+                                </form>
+
+                                <div className="lg:col-span-3 space-y-3">
+                                    {recompensas.map((rec) => (
+                                        <div
+                                            key={rec.id}
+                                            className="bg-white p-4 rounded-2xl border border-[#E64A00]/20 flex items-center justify-between gap-3"
+                                        >
+                                            <div>
+                                                <p className="font-extrabold text-slate-900">
+                                                    {rec.titulo}{' '}
+                                                    {!rec.activa && (
+                                                        <span className="text-[11px] text-slate-400 font-bold">(Pausado)</span>
+                                                    )}
+                                                </p>
+                                                <p className="text-xs text-slate-600">
+                                                    {rec.costo_puntos} pts · Stock: {rec.stock} · {rec.tipo}
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-1.5">
                                                 <button
                                                     type="button"
                                                     onClick={() => {
-                                                        setEditRecompensaId(null);
-                                                        setRecTitulo('');
-                                                        setRecDesc('');
-                                                        setRecCosto('');
-                                                        setRecStock('');
+                                                        setEditandoRecompensa(rec);
+                                                        setFormRec({
+                                                            titulo: rec.titulo,
+                                                            descripcion: rec.descripcion || '',
+                                                            tipo: rec.tipo || 'producto',
+                                                            costo_puntos: String(rec.costo_puntos),
+                                                            stock: String(rec.stock),
+                                                            imagen_url: rec.imagen_url || '',
+                                                            activa: Boolean(rec.activa),
+                                                        });
                                                     }}
-                                                    className="px-4 py-2.5 rounded-xl border border-[#E7E2DC] text-xs font-semibold"
+                                                    className="p-2 rounded-xl bg-[#FDF1DC] text-[#E64A00] hover:opacity-80"
+                                                    title="Editar"
                                                 >
-                                                    Cancelar
+                                                    <Edit3 className="w-4 h-4" />
                                                 </button>
-                                            )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleEliminarRecompensa(rec.id)}
+                                                    className="p-2 rounded-xl bg-red-50 text-red-600 hover:bg-red-100"
+                                                    title="Eliminar"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
                                         </div>
-                                    </form>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
 
-                                    <div className="bg-white rounded-2xl border border-[#E7E2DC] p-6 shadow-sm space-y-3">
-                                        <h2 className="text-base font-extrabold text-[#1C1917]">
-                                            Premios cargados ({data.recompensas.length})
-                                        </h2>
-                                        <div className="divide-y divide-[#F3F0EC] max-h-96 overflow-y-auto">
-                                            {data.recompensas.map((r) => (
-                                                <div key={r.id} className="py-3 flex items-center justify-between gap-2">
-                                                    <div>
-                                                        <p className="text-sm font-bold text-[#1C1917]">{r.titulo}</p>
-                                                        <p className="text-xs text-[#57534E]">
-                                                            {r.costoPuntos} pts · Stock: {r.stock}
-                                                        </p>
-                                                    </div>
-                                                    <div className="flex items-center gap-1">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleEditarRecompensa(r)}
-                                                            className="p-2 rounded-lg hover:bg-[#FDF1DC] text-[#E64A00]"
-                                                            title="Editar"
-                                                        >
-                                                            <Edit3 className="w-4 h-4" />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleEliminarRecompensa(r.id)}
-                                                            className="p-2 rounded-lg hover:bg-red-50 text-red-600"
-                                                            title="Eliminar"
-                                                        >
-                                                            <Trash2 className="w-4 h-4" />
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
+                        {tabAdmin === 'config' && (
+                            <form
+                                onSubmit={handleGuardarConfig}
+                                className="max-w-lg bg-white p-6 rounded-3xl border border-[#E64A00]/20 space-y-4"
+                            >
+                                <h3 className="font-extrabold text-slate-900">Configuración general</h3>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                                        Puntos por cada $1.000 gastados
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        value={formConfig.puntos_por_mil}
+                                        onChange={(e) =>
+                                            setFormConfig({ ...formConfig, puntos_por_mil: e.target.value })
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                                        Número de WhatsApp (con código país, ej: 5493515551234)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={formConfig.whatsapp}
+                                        onChange={(e) =>
+                                            setFormConfig({ ...formConfig, whatsapp: e.target.value })
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                                        Usuario de Instagram (sin @)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={formConfig.instagram}
+                                        onChange={(e) =>
+                                            setFormConfig({ ...formConfig, instagram: e.target.value })
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                                        PIN de administrador
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={formConfig.pin_admin}
+                                        onChange={(e) =>
+                                            setFormConfig({ ...formConfig, pin_admin: e.target.value })
+                                        }
+                                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm"
+                                    />
+                                </div>
+
+                                {/* Logo del encabezado */}
+                                <div className="pt-3 border-t border-slate-100 space-y-2">
+                                    <label className="block text-xs font-bold text-slate-600">
+                                        Logo del encabezado (opcional PNG/JPG)
+                                    </label>
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <label className="px-3.5 py-2 rounded-xl bg-[#FDF1DC] text-[#E64A00] border border-[#E64A00]/30 text-xs font-bold cursor-pointer flex items-center gap-1.5 hover:opacity-90">
+                                            <ImageIcon className="w-4 h-4" /> Subir imagen
+                                            <input
+                                                type="file"
+                                                accept="image/*"
+                                                onChange={handleSubirLogo}
+                                                className="hidden"
+                                            />
+                                        </label>
+                                        {customLogo && (
+                                            <button
+                                                type="button"
+                                                onClick={handleQuitarLogo}
+                                                className="px-3 py-2 rounded-xl bg-slate-100 text-slate-600 text-xs font-bold hover:bg-slate-200"
+                                            >
+                                                Quitar logo
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
-                            )}
 
-                            {/* TAB: CONFIGURACIÓN */}
-                            {tabAdmin === 'config' && (
-                                <div className="bg-white rounded-2xl border border-[#E7E2DC] p-6 shadow-sm max-w-xl">
-                                    <h2 className="text-base font-extrabold text-[#1C1917] mb-1">
-                                        Configuración de Catlab
-                                    </h2>
-                                    <p className="text-xs text-[#57534E] mb-5">
-                                        Ajustá la regla de puntos, el logo y los canales de contacto de tu emprendimiento.
-                                    </p>
-
-                                    <form onSubmit={handleGuardarConfig} className="space-y-4">
-                                        {/* LOGO PNG PERSONALIZADO */}
-                                        <div className="p-4 rounded-2xl bg-[#FAF9F7] border border-[#E7E2DC] space-y-3">
-                                            <div className="flex items-center justify-between gap-2">
-                                                <div>
-                                                    <p className="text-xs font-bold text-[#1C1917]">
-                                                        Logo del encabezado (PNG / imagen)
-                                                    </p>
-                                                    <p className="text-[11px] text-[#57534E]">
-                                                        Subí tu archivo PNG transparente para reemplazar el logo actual.
-                                                    </p>
-                                                </div>
-                                            </div>
-
-                                            <div className="flex flex-wrap items-center gap-3">
-                                                <div className="h-12 px-3 rounded-xl bg-white border border-[#E7E2DC] flex items-center justify-center">
-                                                    {logoUrl ? (
-                                                        <img
-                                                            src={logoUrl}
-                                                            alt="Vista previa del logo"
-                                                            className="h-9 w-auto max-w-[140px] object-contain"
-                                                        />
-                                                    ) : (
-                                                        <CatlabLogo className="h-9 w-auto" />
-                                                    )}
-                                                </div>
-
-                                                <label className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FDF1DC] text-[#E64A00] text-xs font-bold cursor-pointer hover:brightness-95 transition">
-                                                    <span>Subir imagen</span>
-                                                    <input
-                                                        type="file"
-                                                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                                                        onChange={handleSubirLogo}
-                                                        className="hidden"
-                                                    />
-                                                </label>
-
-                                                {logoUrl && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={handleQuitarLogo}
-                                                        className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[#E7E2DC] bg-white text-xs font-semibold text-[#57534E] hover:text-[#1C1917] transition"
-                                                    >
-                                                        <X className="w-3.5 h-3.5" />
-                                                        <span>Quitar logo</span>
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-xs font-medium text-[#57534E] mb-1">
-                                                Puntos por cada $1.000 gastados
-                                            </label>
-                                            <input
-                                                type="number"
-                                                min="1"
-                                                value={puntosPorCada1000}
-                                                onChange={(e) =>
-                                                    setData((prev) => ({
-                                                        ...prev,
-                                                        config: {
-                                                            ...prev.config,
-                                                            puntosPorCada1000: Number(e.target.value) || 0,
-                                                        },
-                                                    }))
-                                                }
-                                                className="w-full rounded-xl border border-[#E7E2DC] bg-white px-3 py-2 text-sm text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-xs font-medium text-[#57534E] mb-1">
-                                                WhatsApp de la tienda
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={whatsappTienda}
-                                                onChange={(e) =>
-                                                    setData((prev) => ({
-                                                        ...prev,
-                                                        config: {
-                                                            ...prev.config,
-                                                            whatsappTienda: e.target.value,
-                                                        },
-                                                    }))
-                                                }
-                                                className="w-full rounded-xl border border-[#E7E2DC] bg-white px-3 py-2 text-sm text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                        </div>
-
-                                        <div>
-                                            <label className="block text-xs font-medium text-[#57534E] mb-1">
-                                                Usuario de Instagram
-                                            </label>
-                                            <input
-                                                type="text"
-                                                value={instagramUsuario}
-                                                onChange={(e) =>
-                                                    setData((prev) => ({
-                                                        ...prev,
-                                                        config: {
-                                                            ...prev.config,
-                                                            instagramUsuario: e.target.value,
-                                                        },
-                                                    }))
-                                                }
-                                                className="w-full rounded-xl border border-[#E7E2DC] bg-white px-3 py-2 text-sm text-[#1C1917] focus:outline-none focus:ring-2 focus:ring-[#C2CEFF]"
-                                            />
-                                        </div>
-
-                                        <button
-                                            type="submit"
-                                            className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#C2CEFF] text-[#1C1917] font-bold text-sm hover:brightness-95 transition"
-                                        >
-                                            Guardar configuración
-                                        </button>
-                                    </form>
-                                </div>
-                            )}
-                        </div>
-                    )}
-                </div>
-            )}
-        </main>
-
-        {/* MODAL CANJE EXITOSO */}
-        {canjeReciente && (
-            <div className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center shadow-xl border border-[#E7E2DC] relative">
-                    <button
-                        type="button"
-                        onClick={() => setCanjeReciente(null)}
-                        className="absolute right-4 top-4 p-1 rounded-lg hover:bg-[#F3F0EC]"
-                    >
-                        <X className="w-4 h-4" />
-                    </button>
-                    <div className="w-12 h-12 rounded-2xl bg-[#FDF1DC] text-[#E64A00] flex items-center justify-center mx-auto mb-3">
-                        <Gift className="w-6 h-6" />
+                                <button
+                                    type="submit"
+                                    className="w-full py-3 rounded-2xl bg-[#C2CEFF] hover:bg-[#b0bfff] text-slate-900 font-extrabold border border-[#E64A00]/30"
+                                >
+                                    Guardar configuración
+                                </button>
+                            </form>
+                        )}
                     </div>
-                    <h3 className="text-lg font-extrabold text-[#1C1917] mb-1">
-                        ¡Premio canjeado!
-                    </h3>
-                    <p className="text-xs text-[#57534E] mb-4">{canjeReciente.recompensaTitulo}</p>
+                )}
+            </main>
 
-                    <div className="bg-[#FAF9F7] border border-dashed border-[#E64A00] rounded-2xl p-4 mb-4">
-                        <p className="text-[11px] text-[#57534E] mb-1">Tu código único</p>
-                        <div className="flex items-center justify-center gap-2">
-                            <span className="font-mono text-2xl font-extrabold text-[#E64A00]">
-                                {canjeReciente.codigo}
-                            </span>
-                            <button
-                                type="button"
-                                onClick={() => handleCopiarCodigo(canjeReciente.codigo)}
-                                className="p-1.5 rounded-lg bg-[#FDF1DC] text-[#E64A00]"
-                                title="Copiar código"
+            {/* Pie de página */}
+            <footer className="border-t border-[#E64A00]/15 bg-[#FDF1DC]/70 mt-8">
+                <div className="max-w-5xl mx-auto px-4 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+                    <span className="font-extrabold tracking-normal text-[#E64A00]">CATLAB</span>
+                    <div className="flex items-center gap-3">
+                        {igLimpio && (
+                            <a
+                                href={linkInstagram}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1 hover:text-[#E64A00] font-semibold"
                             >
-                                {copiado ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                            </button>
-                        </div>
+                                <Instagram className="w-3.5 h-3.5" /> Instagram
+                            </a>
+                        )}
+                        {waLimpio && (
+                            <a
+                                href={linkWhatsappGeneral}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1 hover:text-[#E64A00] font-semibold"
+                            >
+                                <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
+                            </a>
+                        )}
                     </div>
-
-                    <a
-                        href={`https://wa.me/${normalizarTel(whatsappTienda)}?text=${encodeURIComponent(
-                            `¡Hola Catlab! Canjeé "${canjeReciente.recompensaTitulo}" con mis puntos. Mi código es ${canjeReciente.codigo}.`
-                        )}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-2xl bg-[#C2CEFF] text-[#1C1917] font-bold text-sm hover:brightness-95 transition"
-                    >
-                        <MessageCircle className="w-4 h-4" />
-                        <span>Enviar código por WhatsApp</span>
-                    </a>
                 </div>
-            </div>
-        )}
-
-        {/* FOOTER */}
-        <footer className="border-t border-[#E7E2DC] bg-white py-5 mt-8">
-            <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#57534E]">
-                <div className="flex items-center gap-2">
-                    <span className="font-bold tracking-normal text-[#1C1917]">CATLAB</span>
-                    <span>· Club de Recompensas</span>
-                </div>
-                <div className="flex items-center gap-4">
-                    <a
-                        href={instagramLink}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 hover:text-[#E64A00] transition"
-                    >
-                        <Instagram className="w-3.5 h-3.5" />
-                        <span>{instagramUsuario}</span>
-                    </a>
-                    <a
-                        href={whatsappLinkGeneral}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="inline-flex items-center gap-1 hover:text-[#E64A00] transition"
-                    >
-                        <MessageCircle className="w-3.5 h-3.5" />
-                        <span>WhatsApp</span>
-                    </a>
-                </div>
-            </div>
-        </footer>
-
-        {/* TOAST */}
-        {toast && (
-            <div
-                className={`fixed bottom-4 right-4 z-50 px-4 py-2.5 rounded-xl text-sm font-semibold shadow-lg ${toast.tipo === 'error'
-                        ? 'bg-[#E64A00] text-white'
-                        : 'bg-[#C2CEFF] text-[#1C1917]'
-                    }`}
-            >
-                {toast.mensaje}
-            </div>
-        )}
-    </div>
-);
+            </footer>
+        </div>
+    );
 }
