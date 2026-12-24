@@ -33,8 +33,8 @@ const formatearPesos = (monto) =>
     }).format(Number(monto || 0));
 
 const CONFIG_INICIAL = {
-    whatsapp: "5493518085027",
-    instagram: "catlab.3d",
+    whatsapp: '5493518085027',
+    instagram: 'catlab.3d',
     puntos_por_mil: 10,
 };
 
@@ -82,7 +82,7 @@ export default function App() {
 
     const mostrarAviso = (texto, tipo = 'ok') => {
         setAviso({ texto, tipo });
-        setTimeout(() => setAviso(null), 3500);
+        setTimeout(() => setAviso(null), 4000);
     };
 
     const cargarDatos = async () => {
@@ -273,6 +273,7 @@ export default function App() {
 
         try {
             const nuevosPuntos = puntosCliente - costo;
+            const codigoCanje = String(Math.floor(1000 + Math.random() * 9000));
 
             const { error: errUpd } = await supabase
                 .from('clientes')
@@ -286,6 +287,7 @@ export default function App() {
                 recompensa_id: recompensa.id,
                 recompensa_titulo: recompensa.titulo,
                 puntos_usados: costo,
+                codigo: codigoCanje,
                 estado: 'Pendiente',
             });
 
@@ -293,17 +295,17 @@ export default function App() {
                 cliente_id: clienteActual.id,
                 tipo: 'canje',
                 puntos: -costo,
-                descripcion: `Canje: ${recompensa.titulo}`,
+                descripcion: `Canje: ${recompensa.titulo} (Cód: ${codigoCanje})`,
             });
 
             const actualizado = { ...clienteActual, puntos: nuevosPuntos };
             setClienteActual(actualizado);
             await cargarDatos();
 
-            mostrarAviso('¡Canje solicitado! Te abrimos WhatsApp para coordinar la entrega.');
+            mostrarAviso(`¡Canje solicitado! Tu código es #${codigoCanje}. Te abrimos WhatsApp.`);
             window.open(
                 linkWhatsapp(
-                    `¡Hola Catlab! Soy ${clienteActual.nombre} (DNI ${clienteActual.dni}) y canjeé "${recompensa.titulo}" por ${costo} pts.`
+                    `¡Hola Catlab! Soy ${clienteActual.nombre} (DNI ${clienteActual.dni}) y canjeé "${recompensa.titulo}" por ${costo} pts. Mi código de seguridad es: ${codigoCanje}`
                 ),
                 '_blank'
             );
@@ -1026,6 +1028,11 @@ export default function App() {
                                                         </p>
                                                         <p className="text-xs text-[#2A1D17]/65">
                                                             {c.puntos_usados} pts · Estado: <strong>{c.estado}</strong>
+                                                            {c.codigo && (
+                                                                <span className="ml-2 rounded-md bg-[#E64A00]/15 px-2 py-0.5 font-black text-[#E64A00]">
+                                                                    Código: {c.codigo}
+                                                                </span>
+                                                            )}
                                                         </p>
                                                     </div>
                                                     {c.estado !== 'Entregado' && (
@@ -1058,7 +1065,7 @@ export default function App() {
                                             type="text"
                                             value={cfgWhatsapp}
                                             onChange={(e) => setCfgWhatsapp(e.target.value)}
-                                            placeholder="Ej: 5493511234567"
+                                            placeholder="Ej: 5493518085027"
                                             className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                                         />
                                     </div>
@@ -1070,7 +1077,7 @@ export default function App() {
                                             type="text"
                                             value={cfgInstagram}
                                             onChange={(e) => setCfgInstagram(e.target.value)}
-                                            placeholder="Ej: catlab"
+                                            placeholder="Ej: catlab.3d"
                                             className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                                         />
                                     </div>
