@@ -33,8 +33,8 @@ const formatearPesos = (monto) =>
     }).format(Number(monto || 0));
 
 const CONFIG_INICIAL = {
-    whatsapp: '5493510000000',
-    instagram: 'catlab',
+    whatsapp: "5493518085027",
+    instagram: "catlab.3d",
     puntos_por_mil: 10,
 };
 
