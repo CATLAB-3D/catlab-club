@@ -548,95 +548,95 @@ export default function App() {
                     </div>
                 ) : modo === 'cliente' ? (
                     /* ======================= VISTA CLIENTE ======================= */
-                    !clienteActual ? (
-                        <div className="mx-auto max-w-md rounded-3xl border border-[#E64A00]/10 bg-white p-8 shadow-sm">
-                            <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#C2CEFF] text-[#2A1D17]">
-                                <Sparkles className="h-6 w-6" />
-                            </div>
+                    <div className="space-y-8">
+                        {!clienteActual ? (
+                            <div className="mx-auto max-w-md rounded-3xl border border-[#E64A00]/10 bg-white p-8 shadow-sm">
+                                <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#C2CEFF] text-[#2A1D17]">
+                                    <Sparkles className="h-6 w-6" />
+                                </div>
 
-                            <h1 className="text-2xl font-black text-[#2A1D17]">
-                                ¡Sumá puntos con cada compra!
-                            </h1>
-                            <p className="mt-2 text-sm text-[#2A1D17]/70">
-                                Ingresá tu <strong>DNI sin puntos</strong> para ver tus puntos, elegir tu meta y canjear premios.
-                            </p>
+                                <h1 className="text-2xl font-black text-[#2A1D17]">
+                                    ¡Sumá puntos con cada compra!
+                                </h1>
+                                <p className="mt-2 text-sm text-[#2A1D17]/70">
+                                    Ingresá tu <strong>DNI sin puntos</strong> para ver tus puntos, elegir tu meta y canjear premios.
+                                </p>
 
-                            {!necesitaRegistro ? (
-                                <form onSubmit={manejarIngresoCliente} className="mt-6 space-y-4">
-                                    <div>
-                                        <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
-                                            Número de DNI (sin puntos)
-                                        </label>
-                                        <input
-                                            type="text"
-                                            inputMode="numeric"
-                                            value={dniLogin}
-                                            onChange={(e) => setDniLogin(limpiarDNI(e.target.value))}
-                                            placeholder="Ej: 40123456"
-                                            className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-base font-semibold outline-none focus:border-[#E64A00] focus:bg-white"
-                                            required
-                                        />
-                                    </div>
-                                    <button
-                                        type="submit"
-                                        disabled={procesandoCliente}
-                                        className="w-full rounded-xl bg-[#C2CEFF] py-3 text-sm font-black text-[#2A1D17] transition hover:bg-[#b0c0ff] disabled:opacity-60"
-                                    >
-                                        {procesandoCliente ? 'Buscando...' : 'Ingresar a mis puntos'}
-                                    </button>
-                                </form>
-                            ) : (
-                                <form onSubmit={manejarRegistroCliente} className="mt-6 space-y-4">
-                                    <div className="rounded-xl bg-[#C2CEFF]/35 px-3 py-2 text-xs font-semibold text-[#2A1D17]">
-                                        ¡Es tu primera vez con DNI <strong>{limpiarDNI(dniLogin)}</strong>! Completá tu nombre para crear tu cuenta.
-                                    </div>
-                                    <div>
-                                        <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
-                                            Tu nombre y apellido
-                                        </label>
-                                        <input
-                                            type="text"
-                                            value={nombreRegistro}
-                                            onChange={(e) => setNombreRegistro(e.target.value)}
-                                            placeholder="Ej: Sofía Gómez"
-                                            className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
-                                            required
-                                        />
-                                    </div>
-                                    <div>
-                                        <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
-                                            WhatsApp (opcional, para avisos)
-                                        </label>
-                                        <input
-                                            type="tel"
-                                            value={telefonoRegistro}
-                                            onChange={(e) => setTelefonoRegistro(e.target.value)}
-                                            placeholder="Ej: 3511234567"
-                                            className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
-                                        />
-                                    </div>
-                                    <div className="flex gap-2">
-                                        <button
-                                            type="button"
-                                            onClick={() => setNecesitaRegistro(false)}
-                                            className="w-1/3 rounded-xl border border-[#2A1D17]/15 py-3 text-sm font-bold text-[#2A1D17]/70"
-                                        >
-                                            Volver
-                                        </button>
+                                {!necesitaRegistro ? (
+                                    <form onSubmit={manejarIngresoCliente} className="mt-6 space-y-4">
+                                        <div>
+                                            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
+                                                Número de DNI (sin puntos)
+                                            </label>
+                                            <input
+                                                type="text"
+                                                inputMode="numeric"
+                                                value={dniLogin}
+                                                onChange={(e) => setDniLogin(limpiarDNI(e.target.value))}
+                                                placeholder="Ej: 40123456"
+                                                className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-base font-semibold outline-none focus:border-[#E64A00] focus:bg-white"
+                                                required
+                                            />
+                                        </div>
                                         <button
                                             type="submit"
                                             disabled={procesandoCliente}
-                                            className="w-2/3 rounded-xl bg-[#E64A00] py-3 text-sm font-black text-white transition hover:bg-[#c84000] disabled:opacity-60"
+                                            className="w-full rounded-xl bg-[#C2CEFF] py-3 text-sm font-black text-[#2A1D17] transition hover:bg-[#b0c0ff] disabled:opacity-60"
                                         >
-                                            {procesandoCliente ? 'Creando...' : 'Crear mi cuenta'}
+                                            {procesandoCliente ? 'Buscando...' : 'Ingresar a mis puntos'}
                                         </button>
-                                    </div>
-                                </form>
-                            )}
-                        </div>
-                    ) : (
-                        <div className="space-y-6">
-                            {/* Tarjeta principal de puntos */}
+                                    </form>
+                                ) : (
+                                    <form onSubmit={manejarRegistroCliente} className="mt-6 space-y-4">
+                                        <div className="rounded-xl bg-[#C2CEFF]/35 px-3 py-2 text-xs font-semibold text-[#2A1D17]">
+                                            ¡Es tu primera vez con DNI <strong>{limpiarDNI(dniLogin)}</strong>! Completá tu nombre para crear tu cuenta.
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
+                                                Tu nombre y apellido
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={nombreRegistro}
+                                                onChange={(e) => setNombreRegistro(e.target.value)}
+                                                placeholder="Ej: Sofía Gómez"
+                                                className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
+                                                required
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
+                                                WhatsApp (opcional, para avisos)
+                                            </label>
+                                            <input
+                                                type="tel"
+                                                value={telefonoRegistro}
+                                                onChange={(e) => setTelefonoRegistro(e.target.value)}
+                                                placeholder="Ej: 3511234567"
+                                                className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
+                                            />
+                                        </div>
+                                        <div className="flex gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() => setNecesitaRegistro(false)}
+                                                className="w-1/3 rounded-xl border border-[#2A1D17]/15 py-3 text-sm font-bold text-[#2A1D17]/70"
+                                            >
+                                                Volver
+                                            </button>
+                                            <button
+                                                type="submit"
+                                                disabled={procesandoCliente}
+                                                className="w-2/3 rounded-xl bg-[#E64A00] py-3 text-sm font-black text-white transition hover:bg-[#c84000] disabled:opacity-60"
+                                            >
+                                                {procesandoCliente ? 'Creando...' : 'Crear mi cuenta'}
+                                            </button>
+                                        </div>
+                                    </form>
+                                )}
+                            </div>
+                        ) : (
+                            /* Tarjeta principal de puntos */
                             <div className="rounded-3xl border border-[#E64A00]/10 bg-white p-6 shadow-sm">
                                 <div className="flex flex-wrap items-start justify-between gap-4">
                                     <div>
@@ -692,42 +692,53 @@ export default function App() {
                                     </div>
                                 )}
                             </div>
+                        )}
 
-                            {/* Catálogo de premios */}
-                            <section>
-                                <h2 className="mb-3 flex items-center gap-2 text-lg font-black">
+                        {/* Catálogo de premios (visible antes y después de ingresar DNI) */}
+                        <section>
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                                <h2 className="flex items-center gap-2 text-lg font-black">
                                     <Gift className="h-5 w-5 text-[#E64A00]" />
                                     Catálogo de premios
                                 </h2>
-                                {recompensas.length === 0 ? (
-                                    <div className="rounded-2xl bg-white p-6 text-center text-sm text-[#2A1D17]/60">
-                                        Todavía no hay premios cargados en el catálogo.
-                                    </div>
-                                ) : (
-                                    <div className="grid gap-4 sm:grid-cols-2">
-                                        {recompensas.map((rec) => {
-                                            const alcanza = Number(clienteActual.puntos || 0) >= Number(rec.puntos_requeridos);
-                                            const esMeta = metaActual?.id === rec.id;
-                                            return (
-                                                <div
-                                                    key={rec.id}
-                                                    className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm ${esMeta ? 'border-[#E64A00]' : 'border-[#2A1D17]/10'
-                                                        }`}
-                                                >
-                                                    <div>
-                                                        <div className="flex items-center justify-between gap-2">
-                                                            <span className="rounded-full bg-[#C2CEFF]/50 px-2.5 py-0.5 text-[11px] font-bold">
-                                                                {rec.categoria || 'Premio'}
-                                                            </span>
-                                                            <span className="text-sm font-black text-[#E64A00]">
-                                                                {rec.puntos_requeridos} pts
-                                                            </span>
-                                                        </div>
-                                                        <h3 className="mt-3 text-base font-black">{rec.titulo}</h3>
-                                                        {rec.descripcion && (
-                                                            <p className="mt-1 text-xs text-[#2A1D17]/70">{rec.descripcion}</p>
-                                                        )}
+                                {!clienteActual && (
+                                    <span className="text-xs font-semibold text-[#2A1D17]/60">
+                                        Ingresá tu DNI arriba para fijar metas o canjear
+                                    </span>
+                                )}
+                            </div>
+                            {recompensas.length === 0 ? (
+                                <div className="rounded-2xl bg-white p-6 text-center text-sm text-[#2A1D17]/60">
+                                    Todavía no hay premios cargados en el catálogo.
+                                </div>
+                            ) : (
+                                <div className="grid gap-4 sm:grid-cols-2">
+                                    {recompensas.map((rec) => {
+                                        const alcanza =
+                                            clienteActual &&
+                                            Number(clienteActual.puntos || 0) >= Number(rec.puntos_requeridos);
+                                        const esMeta = clienteActual && metaActual?.id === rec.id;
+                                        return (
+                                            <div
+                                                key={rec.id}
+                                                className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm ${esMeta ? 'border-[#E64A00]' : 'border-[#2A1D17]/10'
+                                                    }`}
+                                            >
+                                                <div>
+                                                    <div className="flex items-center justify-between gap-2">
+                                                        <span className="rounded-full bg-[#C2CEFF]/50 px-2.5 py-0.5 text-[11px] font-bold">
+                                                            {rec.categoria || 'Premio'}
+                                                        </span>
+                                                        <span className="text-sm font-black text-[#E64A00]">
+                                                            {rec.puntos_requeridos} pts
+                                                        </span>
                                                     </div>
+                                                    <h3 className="mt-3 text-base font-black">{rec.titulo}</h3>
+                                                    {rec.descripcion && (
+                                                        <p className="mt-1 text-xs text-[#2A1D17]/70">{rec.descripcion}</p>
+                                                    )}
+                                                </div>
+                                                {clienteActual && (
                                                     <div className="mt-4 flex gap-2">
                                                         <button
                                                             onClick={() => elegirMeta(rec.id)}
@@ -746,36 +757,36 @@ export default function App() {
                                                             {alcanza ? 'Canjear' : 'Faltan pts'}
                                                         </button>
                                                     </div>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                )}
-                            </section>
-
-                            {/* Últimos movimientos */}
-                            {movimientosCliente.length > 0 && (
-                                <section className="rounded-2xl bg-white p-5 shadow-sm">
-                                    <h2 className="mb-3 text-sm font-black uppercase tracking-wide text-[#2A1D17]/70">
-                                        Últimos movimientos
-                                    </h2>
-                                    <div className="divide-y divide-[#2A1D17]/10">
-                                        {movimientosCliente.map((m) => (
-                                            <div key={m.id} className="flex items-center justify-between py-2.5 text-sm">
-                                                <span className="font-medium">{m.descripcion || m.tipo}</span>
-                                                <span
-                                                    className={`font-black ${Number(m.puntos) >= 0 ? 'text-emerald-600' : 'text-[#E64A00]'
-                                                        }`}
-                                                >
-                                                    {Number(m.puntos) >= 0 ? `+${m.puntos}` : m.puntos} pts
-                                                </span>
+                                                )}
                                             </div>
-                                        ))}
-                                    </div>
-                                </section>
+                                        );
+                                    })}
+                                </div>
                             )}
-                        </div>
-                    )
+                        </section>
+
+                        {/* Últimos movimientos (solo cuando ingresó el cliente) */}
+                        {clienteActual && movimientosCliente.length > 0 && (
+                            <section className="rounded-2xl bg-white p-5 shadow-sm">
+                                <h2 className="mb-3 text-sm font-black uppercase tracking-wide text-[#2A1D17]/70">
+                                    Últimos movimientos
+                                </h2>
+                                <div className="divide-y divide-[#2A1D17]/10">
+                                    {movimientosCliente.map((m) => (
+                                        <div key={m.id} className="flex items-center justify-between py-2.5 text-sm">
+                                            <span className="font-medium">{m.descripcion || m.tipo}</span>
+                                            <span
+                                                className={`font-black ${Number(m.puntos) >= 0 ? 'text-emerald-600' : 'text-[#E64A00]'
+                                                    }`}
+                                            >
+                                                {Number(m.puntos) >= 0 ? `+${m.puntos}` : m.puntos} pts
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </section>
+                        )}
+                    </div>
                 ) : /* ======================= VISTA ADMIN ======================= */
                     !adminAutenticado ? (
                         <div className="mx-auto max-w-sm rounded-3xl border border-[#E64A00]/10 bg-white p-8 shadow-sm">
