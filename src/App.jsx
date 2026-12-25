@@ -63,6 +63,7 @@ export default function App() {
   const [adminAutenticado, setAdminAutenticado] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [tabAdmin, setTabAdmin] = useState('compra'); // 'compra' | 'catalogo' | 'canjes' | 'config'
+  const [clienteCanjesFiltro, setClienteCanjesFiltro] = useState('todos');
 
   // Form Admin: cargar compra
   const [compraDni, setCompraDni] = useState('');
@@ -166,6 +167,17 @@ export default function App() {
       Math.round((Number(clienteActual.puntos || 0) / Number(metaActual.puntos_requeridos)) * 100)
     );
   }, [clienteActual, metaActual]);
+
+  // Canjes filtrados por cliente seleccionado en Admin
+  const clienteSeleccionadoCanjes = useMemo(() => {
+    if (clienteCanjesFiltro === 'todos') return null;
+    return clientes.find((c) => String(c.id) === String(clienteCanjesFiltro)) || null;
+  }, [clienteCanjesFiltro, clientes]);
+
+  const canjesFiltrados = useMemo(() => {
+    if (clienteCanjesFiltro === 'todos') return canjes;
+    return canjes.filter((c) => String(c.cliente_id) === String(clienteCanjesFiltro));
+  }, [canjes, clienteCanjesFiltro]);
 
   const linkWhatsapp = (mensaje) =>
     `https://wa.me/${limpiarTelefono(config.whatsapp)}?text=${encodeURIComponent(mensaje)}`;
@@ -331,6 +343,11 @@ export default function App() {
     } else {
       mostrarAviso('PIN incorrecto.', 'error');
     }
+  };
+
+  const verCanjesDeCliente = (clienteId) => {
+    setClienteCanjesFiltro(String(clienteId));
+    setTabAdmin('canjes');
   };
 
   const cargarCompraAdmin = async (e) => {
@@ -1026,6 +1043,7 @@ export default function App() {
                     ) : (
                       clientes.map((c) => {
                         const editando = clienteEditandoId === c.id;
+                        const cantCanjes = canjes.filter((x) => String(x.cliente_id) === String(c.id)).length;
                         return (
                           <div
                             key={c.id}
@@ -1058,14 +1076,24 @@ export default function App() {
                                   {c.puntos || 0} pts
                                 </span>
                                 {!editando && (
-                                  <button
-                                    type="button"
-                                    onClick={() => iniciarEdicionTelefono(c)}
-                                    title={c.telefono ? 'Editar teléfono' : 'Agregar teléfono'}
-                                    className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
-                                  >
-                                    <Pencil className="h-3.5 w-3.5" />
-                                  </button>
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => verCanjesDeCliente(c.id)}
+                                      title={`Ver canjes de ${c.nombre} (${cantCanjes})`}
+                                      className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
+                                    >
+                                      <Gift className="h-3.5 w-3.5" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => iniciarEdicionTelefono(c)}
+                                      title={c.telefono ? 'Editar teléfono' : 'Agregar teléfono'}
+                                      className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
+                                    >
+                                      <Pencil className="h-3.5 w-3.5" />
+                                    </button>
+                                  </>
                                 )}
                               </div>
                             </div>
@@ -1229,15 +1257,66 @@ export default function App() {
               </div>
             )}
 
-            {/* Tab: Canjes */}
+            {/* Tab: Canjes (con filtro por cliente) */}
             {tabAdmin === 'canjes' && (
-              <div className="rounded-3xl bg-white p-6 shadow-sm">
-                <h2 className="mb-4 text-lg font-black">Canjes solicitados</h2>
-                {canjes.length === 0 ? (
-                  <p className="text-sm text-[#2A1D17]/60">No hay canjes registrados todavía.</p>
+              <div className="space-y-4 rounded-3xl bg-white p-6 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-lg font-black">Canjes solicitados</h2>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={clienteCanjesFiltro}
+                      onChange={(e) => setClienteCanjesFiltro(e.target.value)}
+                      className="rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-3 py-2 text-xs font-bold outline-none focus:border-[#E64A00]"
+                    >
+                      <option value="todos">Todos los clientes ({canjes.length})</option>
+                      {clientes.map((c) => {
+                        const cant = canjes.filter((x) => String(x.cliente_id) === String(c.id)).length;
+                        return (
+                          <option key={c.id} value={String(c.id)}>
+                            {c.nombre} · DNI {c.dni || '—'} ({cant})
+                          </option>
+                        );
+                      })}
+                    </select>
+                    {clienteCanjesFiltro !== 'todos' && (
+                      <button
+                        type="button"
+                        onClick={() => setClienteCanjesFiltro('todos')}
+                        className="rounded-xl border border-[#2A1D17]/15 px-3 py-2 text-xs font-bold text-[#E64A00] hover:bg-[#FDF1DC]"
+                      >
+                        Ver todos
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                {clienteSeleccionadoCanjes && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[#C2CEFF]/35 px-4 py-3 text-xs">
+                    <div>
+                      <span className="font-black text-[#2A1D17]">
+                        {clienteSeleccionadoCanjes.nombre}
+                      </span>{' '}
+                      <span className="text-[#2A1D17]/70">
+                        · DNI {clienteSeleccionadoCanjes.dni || '—'}
+                      </span>
+                    </div>
+                    <div className="font-bold text-[#2A1D17]">
+                      {canjesFiltrados.length} canje{canjesFiltrados.length === 1 ? '' : 's'} en total ·{' '}
+                      {canjesFiltrados.filter((x) => x.estado !== 'Entregado').length} pendiente
+                      {canjesFiltrados.filter((x) => x.estado !== 'Entregado').length === 1 ? '' : 's'}
+                    </div>
+                  </div>
+                )}
+
+                {canjesFiltrados.length === 0 ? (
+                  <p className="text-sm text-[#2A1D17]/60">
+                    {clienteSeleccionadoCanjes
+                      ? `${clienteSeleccionadoCanjes.nombre} todavía no realizó ningún canje.`
+                      : 'No hay canjes registrados todavía.'}
+                  </p>
                 ) : (
                   <div className="space-y-2.5">
-                    {canjes.map((c) => (
+                    {canjesFiltrados.map((c) => (
                       <div
                         key={c.id}
                         className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDF1DC]/50 px-4 py-3 text-sm"
@@ -1248,6 +1327,11 @@ export default function App() {
                           </p>
                           <p className="text-xs text-[#2A1D17]/65">
                             {c.puntos_usados} pts · Estado: <strong>{c.estado}</strong>
+                            {c.created_at && (
+                              <span className="ml-2">
+                                · {new Date(c.created_at).toLocaleDateString('es-AR')}
+                              </span>
+                            )}
                             {c.codigo && (
                               <span className="ml-2 rounded-md bg-[#E64A00]/15 px-2 py-0.5 font-black text-[#E64A00]">
                                 Código: {c.codigo}
