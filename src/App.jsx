@@ -26,8 +26,6 @@ import {
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 
-const ADMIN_PIN = '3854';
-
 const limpiarDNI = (valor = '') => String(valor).replace(/\D/g, '').slice(0, 8);
 const esDNIValido = (valor = '') => {
   const limpio = limpiarDNI(valor);
@@ -99,6 +97,7 @@ export default function App() {
   // Sesión de admin
   const [adminAutenticado, setAdminAutenticado] = useState(false);
   const [pinInput, setPinInput] = useState('');
+  const [verificandoPin, setVerificandoPin] = useState(false);
   const [tabAdmin, setTabAdmin] = useState('compra'); // 'compra' | 'catalogo' | 'canjes' | 'config'
   const [clienteCanjesFiltro, setClienteCanjesFiltro] = useState('todos');
 
@@ -473,15 +472,37 @@ export default function App() {
     }
   };
 
-  // -------------------- ADMIN --------------------
-  const manejarLoginAdmin = (e) => {
+  // -------------------- ADMIN (PIN validado en Supabase) --------------------
+  const manejarLoginAdmin = async (e) => {
     e.preventDefault();
-    if (pinInput.trim() === ADMIN_PIN) {
-      setAdminAutenticado(true);
-      setPinInput('');
-      mostrarAviso('Acceso concedido al Panel Administrador.');
-    } else {
-      mostrarAviso('PIN incorrecto.', 'error');
+    const pin = pinInput.trim();
+    if (!pin) {
+      mostrarAviso('Ingresá el PIN.', 'error');
+      return;
+    }
+
+    setVerificandoPin(true);
+    try {
+      const { data: esValido, error } = await supabase.rpc('verificar_pin_admin', {
+        pin_ingresado: pin,
+      });
+
+      if (error) throw error;
+
+      if (esValido) {
+        setAdminAutenticado(true);
+        setPinInput('');
+        mostrarAviso('Acceso concedido al Panel Administrador.');
+      } else {
+        mostrarAviso('PIN incorrecto.', 'error');
+      }
+    } catch (err) {
+      mostrarAviso(
+        'Error al verificar el PIN. Revisá haber creado la función verificar_pin_admin en Supabase.',
+        'error'
+      );
+    } finally {
+      setVerificandoPin(false);
     }
   };
 
@@ -1202,9 +1223,10 @@ export default function App() {
               />
               <button
                 type="submit"
-                className="w-full rounded-xl bg-[#C2CEFF] py-3 text-sm font-black text-[#2A1D17] hover:bg-[#b0c0ff]"
+                disabled={verificandoPin}
+                className="w-full rounded-xl bg-[#C2CEFF] py-3 text-sm font-black text-[#2A1D17] hover:bg-[#b0c0ff] disabled:opacity-60"
               >
-                Ingresar
+                {verificandoPin ? 'Verificando...' : 'Ingresar'}
               </button>
             </form>
           </div>
@@ -1254,8 +1276,8 @@ export default function App() {
               </div>
 
               {/* Cartel: Próximo cumpleaños */}
-              <div className="rounded-2xl border border-[#E64A00]/25 bg-[#C2CEFF]/30 p-4 shadow-sm">
-                <div className="flex items-center justify-between text-xs font-bold uppercase text-[#2A1D17]/70">
+              <div className="rounded-2xl border border-[#E64A00]/10 bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between text-xs font-bold uppercase text-[#2A1D17]/60">
                   <span>Próximo cumple</span>
                   <Cake className="h-4 w-4 text-[#E64A00]" />
                 </div>
