@@ -15,6 +15,8 @@ import {
     Sparkles,
     UserCheck,
     RefreshCw,
+    Upload,
+    X,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 
@@ -37,6 +39,7 @@ const CONFIG_INICIAL = {
     whatsapp: '5493518085027',
     instagram: 'catlab.3d',
     puntos_por_mil: 10,
+    logo_url: '',
 };
 
 export default function App() {
@@ -88,6 +91,7 @@ export default function App() {
     const [cfgWhatsapp, setCfgWhatsapp] = useState(CONFIG_INICIAL.whatsapp);
     const [cfgInstagram, setCfgInstagram] = useState(CONFIG_INICIAL.instagram);
     const [cfgPuntosPorMil, setCfgPuntosPorMil] = useState(CONFIG_INICIAL.puntos_por_mil);
+    const [cfgLogoUrl, setCfgLogoUrl] = useState(CONFIG_INICIAL.logo_url);
 
     const mostrarAviso = (texto, tipo = 'ok') => {
         setAviso({ texto, tipo });
@@ -111,11 +115,13 @@ export default function App() {
                     whatsapp: c.whatsapp || CONFIG_INICIAL.whatsapp,
                     instagram: (c.instagram || CONFIG_INICIAL.instagram).replace('@', ''),
                     puntos_por_mil: Number(c.puntos_por_mil || CONFIG_INICIAL.puntos_por_mil),
+                    logo_url: c.logo_url || '',
                 };
                 setConfig(cfgNormalizada);
                 setCfgWhatsapp(cfgNormalizada.whatsapp);
                 setCfgInstagram(cfgNormalizada.instagram);
                 setCfgPuntosPorMil(cfgNormalizada.puntos_por_mil);
+                setCfgLogoUrl(cfgNormalizada.logo_url);
             }
 
             if (resRec.data) setRecompensas(resRec.data);
@@ -550,24 +556,46 @@ export default function App() {
         }
     };
 
+    // Subir foto/logo del título desde archivo local
+    const manejarArchivoLogo = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 2 * 1024 * 1024) {
+            mostrarAviso('La imagen es muy pesada (máximo 2 MB).', 'error');
+            return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+            setCfgLogoUrl(String(reader.result || ''));
+            mostrarAviso('Imagen cargada. Tocá "Guardar configuración" para aplicarla.');
+        };
+        reader.readAsDataURL(file);
+    };
+
     const guardarConfiguracion = async (e) => {
         e.preventDefault();
         const payload = {
             whatsapp: limpiarTelefono(cfgWhatsapp),
             instagram: cfgInstagram.trim().replace('@', ''),
             puntos_por_mil: Math.max(1, Number(cfgPuntosPorMil || 10)),
+            logo_url: cfgLogoUrl.trim() || null,
         };
 
         try {
             if (config.id) {
-                await supabase.from('configuracion').update(payload).eq('id', config.id);
+                const { error } = await supabase.from('configuracion').update(payload).eq('id', config.id);
+                if (error) throw error;
             } else {
-                await supabase.from('configuracion').insert(payload);
+                const { error } = await supabase.from('configuracion').insert(payload);
+                if (error) throw error;
             }
             await cargarDatos();
             mostrarAviso('Configuración guardada.');
         } catch (err) {
-            mostrarAviso('No se pudo guardar la configuración.', 'error');
+            mostrarAviso(
+                'No se pudo guardar. Revisá que la columna logo_url exista en la tabla configuracion de Supabase.',
+                'error'
+            );
         }
     };
 
@@ -577,12 +605,20 @@ export default function App() {
             <header className="sticky top-0 z-20 border-b border-[#E64A00]/15 bg-[#FDF1DC]/95 backdrop-blur">
                 <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
                     <div className="flex items-center gap-2">
-                        <span
-                            className="text-2xl font-black tracking-tight text-[#E64A00]"
-                            style={{ letterSpacing: '-0.03em' }}
-                        >
-                            catlab
-                        </span>
+                        {config.logo_url ? (
+                            <img
+                                src={config.logo_url}
+                                alt="Catlab"
+                                className="h-9 max-w-[160px] object-contain"
+                            />
+                        ) : (
+                            <span
+                                className="text-2xl font-black tracking-tight text-[#E64A00]"
+                                style={{ letterSpacing: '-0.03em' }}
+                            >
+                                catlab
+                            </span>
+                        )}
                         <span className="rounded-full bg-[#C2CEFF] px-2.5 py-0.5 text-xs font-bold text-[#2A1D17]">
                             Club
                         </span>
@@ -1237,7 +1273,7 @@ export default function App() {
                                             className="rounded-xl border border-[#2A1D17]/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                                         >
                                             <option value="Descuento">Descuento</option>
-                                            <option value="Producto">Producto / Producto</option>
+                                            <option value="Producto">Producto</option>
                                             <option value="Beneficio">Beneficio</option>
                                         </select>
                                         <div className="flex gap-2 sm:col-span-2">
@@ -1414,6 +1450,55 @@ export default function App() {
                                     className="max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-sm"
                                 >
                                     <h2 className="text-lg font-black">Configuración de Catlab</h2>
+
+                                    {/* Subida de logo / foto del título */}
+                                    <div className="space-y-2 rounded-2xl border border-[#E64A00]/15 bg-[#FDF1DC]/40 p-4">
+                                        <label className="block text-xs font-bold uppercase text-[#2A1D17]/70">
+                                            Foto / Logo del título (header)
+                                        </label>
+
+                                        {cfgLogoUrl ? (
+                                            <div className="flex items-center justify-between gap-3 rounded-xl bg-white p-3">
+                                                <img
+                                                    src={cfgLogoUrl}
+                                                    alt="Vista previa del logo"
+                                                    className="h-10 max-w-[180px] object-contain"
+                                                />
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setCfgLogoUrl('')}
+                                                    className="flex items-center gap-1 rounded-lg border border-[#2A1D17]/15 px-2.5 py-1.5 text-xs font-bold text-[#E64A00] hover:bg-[#FDF1DC]"
+                                                >
+                                                    <X className="h-3.5 w-3.5" />
+                                                    Quitar
+                                                </button>
+                                            </div>
+                                        ) : (
+                                            <p className="text-xs text-[#2A1D17]/60">
+                                                Sin imagen cargada (se muestra el texto <strong>catlab</strong>).
+                                            </p>
+                                        )}
+
+                                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-[#C2CEFF] px-3.5 py-2 text-xs font-black text-[#2A1D17] hover:bg-[#b0c0ff]">
+                                            <Upload className="h-3.5 w-3.5" />
+                                            Adjuntar imagen desde tu compu
+                                            <input
+                                                type="file"
+                                                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                                                onChange={manejarArchivoLogo}
+                                                className="hidden"
+                                            />
+                                        </label>
+
+                                        <input
+                                            type="text"
+                                            value={cfgLogoUrl.startsWith('data:') ? '' : cfgLogoUrl}
+                                            onChange={(e) => setCfgLogoUrl(e.target.value)}
+                                            placeholder="O pegá un enlace directo (https://...)"
+                                            className="w-full rounded-xl border border-[#2A1D17]/15 bg-white px-3 py-2 text-xs outline-none focus:border-[#E64A00]"
+                                        />
+                                    </div>
+
                                     <div>
                                         <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
                                             WhatsApp (con código de país, sin +)
