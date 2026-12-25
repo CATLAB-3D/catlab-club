@@ -1001,7 +1001,7 @@ export default function App() {
                         type="text"
                         value={nombreRegistro}
                         onChange={(e) => setNombreRegistro(e.target.value)}
-                        placeholder="Ej: Sofía Gómez"
+                        placeholder="Ej: Juan Perez"
                         className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
                         required
                       />
