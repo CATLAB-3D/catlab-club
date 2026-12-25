@@ -22,6 +22,7 @@ import {
   SlidersHorizontal,
   Trophy,
   TrendingUp,
+  Cake,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 
@@ -39,6 +40,32 @@ const formatearPesos = (monto) =>
     currency: 'ARS',
     maximumFractionDigits: 0,
   }).format(Number(monto || 0));
+
+// Calcula días restantes hasta el próximo cumpleaños (ignora el año de nacimiento)
+const calcularDiasHastaCumple = (fechaStr) => {
+  if (!fechaStr) return null;
+  const partes = String(fechaStr).split('-');
+  if (partes.length < 3) return null;
+  const mes = Number(partes[1]);
+  const dia = Number(partes[2]);
+  if (!mes || !dia) return null;
+
+  const hoy = new Date();
+  hoy.setHours(0, 0, 0, 0);
+
+  let proximo = new Date(hoy.getFullYear(), mes - 1, dia);
+  proximo.setHours(0, 0, 0, 0);
+
+  if (proximo < hoy) {
+    proximo = new Date(hoy.getFullYear() + 1, mes - 1, dia);
+    proximo.setHours(0, 0, 0, 0);
+  }
+
+  const diffMs = proximo - hoy;
+  const dias = Math.round(diffMs / (1000 * 60 * 60 * 24));
+  const fechaCorta = `${String(dia).padStart(2, '0')}/${String(mes).padStart(2, '0')}`;
+  return { dias, fechaCorta };
+};
 
 const CONFIG_INICIAL = {
   whatsapp: '5493518085027',
@@ -64,6 +91,7 @@ export default function App() {
   const [dniLogin, setDniLogin] = useState('');
   const [nombreRegistro, setNombreRegistro] = useState('');
   const [telefonoRegistro, setTelefonoRegistro] = useState('');
+  const [cumpleRegistro, setCumpleRegistro] = useState('');
   const [necesitaRegistro, setNecesitaRegistro] = useState(false);
   const [movimientosCliente, setMovimientosCliente] = useState([]);
   const [procesandoCliente, setProcesandoCliente] = useState(false);
@@ -81,13 +109,15 @@ export default function App() {
   const [compraDni, setCompraDni] = useState('');
   const [compraNombre, setCompraNombre] = useState('');
   const [compraTelefono, setCompraTelefono] = useState('');
+  const [compraCumple, setCompraCumple] = useState('');
   const [compraMonto, setCompraMonto] = useState('');
   const [compraNota, setCompraNota] = useState('');
   const [clienteCompraSeleccionado, setClienteCompraSeleccionado] = useState(null);
 
-  // Edición rápida de teléfono de cliente en Admin
+  // Edición rápida de teléfono y cumple de cliente en Admin
   const [clienteEditandoId, setClienteEditandoId] = useState(null);
   const [telefonoEditando, setTelefonoEditando] = useState('');
+  const [cumpleEditando, setCumpleEditando] = useState('');
 
   // Ajuste manual de puntos en Admin
   const [clienteAjusteId, setClienteAjusteId] = useState(null);
@@ -145,7 +175,6 @@ export default function App() {
       if (resCan.data) setCanjes(resCan.data);
       if (resMov.data) setMovimientosTodos(resMov.data);
 
-      // Si hay cliente logueado, refrescar sus puntos
       if (clienteActual && resCli.data) {
         const actualizado = resCli.data.find((x) => x.id === clienteActual.id);
         if (actualizado) {
@@ -192,7 +221,7 @@ export default function App() {
     );
   }, [clienteActual, metaActual]);
 
-  // Resumen rápido (Dashboard Admin)
+  // Resumen rápido (Dashboard Admin) incluyendo Próximo cumpleaños
   const resumenAdmin = useMemo(() => {
     const ahora = new Date();
     const mesActual = ahora.getMonth();
@@ -213,7 +242,17 @@ export default function App() {
       .sort((a, b) => Number(b.puntos || 0) - Number(a.puntos || 0))
       .slice(0, 3);
 
-    return { puntosEsteMes, canjesPendientes, topClientes };
+    const proximosCumples = clientes
+      .map((c) => {
+        const info = calcularDiasHastaCumple(c.cumpleanos);
+        return info ? { ...c, diasFaltantes: info.dias, fechaCorta: info.fechaCorta } : null;
+      })
+      .filter(Boolean)
+      .sort((a, b) => a.diasFaltantes - b.diasFaltantes);
+
+    const proximoCumple = proximosCumples[0] || null;
+
+    return { puntosEsteMes, canjesPendientes, topClientes, proximoCumple };
   }, [movimientosTodos, canjes, clientes]);
 
   // Clientes filtrados por buscador (nombre o DNI)
@@ -244,7 +283,6 @@ export default function App() {
   const linkWhatsappCliente = (telefono, mensaje) => {
     let tel = limpiarTelefono(telefono);
     if (!tel) return null;
-    // Si tiene 10 dígitos (ej: 3511234567), anteponer código de Argentina 549
     if (tel.length === 10) {
       tel = `549${tel}`;
     }
@@ -260,11 +298,12 @@ export default function App() {
       return;
     }
 
-    const encabezados = ['Nombre', 'DNI', 'Telefono', 'Puntos'];
+    const encabezados = ['Nombre', 'DNI', 'Telefono', 'Cumpleanos', 'Puntos'];
     const filas = clientes.map((c) => [
       `"${String(c.nombre || '').replace(/"/g, '""')}"`,
       `"${String(c.dni || '')}"`,
       `"${String(c.telefono || '')}"`,
+      `"${String(c.cumpleanos || '')}"`,
       Number(c.puntos || 0),
     ]);
 
@@ -336,6 +375,7 @@ export default function App() {
         dni: dniLimpio,
         nombre: nombreLimpio,
         telefono: limpiarTelefono(telefonoRegistro) || null,
+        cumpleanos: cumpleRegistro || null,
         puntos: 0,
       };
 
@@ -353,7 +393,10 @@ export default function App() {
       setMovimientosCliente([]);
       mostrarAviso(`¡Bienvenido/a al Club Catlab, ${data.nombre}!`);
     } catch (err) {
-      mostrarAviso('No se pudo registrar el DNI. Verificá que no esté duplicado.', 'error');
+      mostrarAviso(
+        'No se pudo registrar el DNI. Verificá que la columna cumpleanos exista en Supabase.',
+        'error'
+      );
     } finally {
       setProcesandoCliente(false);
     }
@@ -452,6 +495,7 @@ export default function App() {
     setCompraDni(limpiarDNI(cliente.dni || ''));
     setCompraNombre(cliente.nombre || '');
     setCompraTelefono(cliente.telefono || '');
+    setCompraCumple(cliente.cumpleanos || '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
     mostrarAviso(`Cliente seleccionado: ${cliente.nombre}`);
   };
@@ -461,6 +505,7 @@ export default function App() {
     setCompraDni('');
     setCompraNombre('');
     setCompraTelefono('');
+    setCompraCumple('');
   };
 
   const cargarCompraAdmin = async (e) => {
@@ -495,6 +540,7 @@ export default function App() {
             dni: dniLimpio,
             nombre: nombreFinal,
             telefono: telLimpio || null,
+            cumpleanos: compraCumple || null,
             puntos: puntosGanados,
           })
           .select()
@@ -505,9 +551,8 @@ export default function App() {
         const datosActualizar = {
           puntos: Number(cliente.puntos || 0) + puntosGanados,
         };
-        if (telLimpio) {
-          datosActualizar.telefono = telLimpio;
-        }
+        if (telLimpio) datosActualizar.telefono = telLimpio;
+        if (compraCumple) datosActualizar.cumpleanos = compraCumple;
 
         const { data: actualizado, error: errAct } = await supabase
           .from('clientes')
@@ -530,6 +575,7 @@ export default function App() {
       setCompraDni('');
       setCompraNombre('');
       setCompraTelefono('');
+      setCompraCumple('');
       setCompraMonto('');
       setCompraNota('');
       setClienteCompraSeleccionado(null);
@@ -537,6 +583,31 @@ export default function App() {
       mostrarAviso(`Sumados +${puntosGanados} pts a ${cliente.nombre} (DNI ${dniLimpio}).`);
     } catch (err) {
       mostrarAviso('Error al registrar la compra en Supabase.', 'error');
+    }
+  };
+
+  // -------------------- ADMIN: BONO DE CUMPLEAÑOS (+50 PTS) --------------------
+  const regalarBonoCumple = async (cliente) => {
+    const bono = 50;
+    try {
+      const nuevosPuntos = Number(cliente.puntos || 0) + bono;
+      const { error: errUpd } = await supabase
+        .from('clientes')
+        .update({ puntos: nuevosPuntos })
+        .eq('id', cliente.id);
+      if (errUpd) throw errUpd;
+
+      await supabase.from('movimientos').insert({
+        cliente_id: cliente.id,
+        tipo: 'ajuste',
+        puntos: bono,
+        descripcion: `Regalo de cumpleaños (${new Date().getFullYear()})`,
+      });
+
+      await cargarDatos();
+      mostrarAviso(`¡Regalados +${bono} pts de cumpleaños a ${cliente.nombre}!`);
+    } catch (err) {
+      mostrarAviso('No se pudo sumar el regalo de cumpleaños.', 'error');
     }
   };
 
@@ -593,31 +664,36 @@ export default function App() {
     }
   };
 
-  const iniciarEdicionTelefono = (cliente) => {
+  const iniciarEdicionDatosCliente = (cliente) => {
     setClienteAjusteId(null);
     setClienteEditandoId(cliente.id);
     setTelefonoEditando(cliente.telefono || '');
+    setCumpleEditando(cliente.cumpleanos || '');
   };
 
-  const cancelarEdicionTelefono = () => {
+  const cancelarEdicionDatosCliente = () => {
     setClienteEditandoId(null);
     setTelefonoEditando('');
+    setCumpleEditando('');
   };
 
-  const guardarTelefonoCliente = async (clienteId) => {
+  const guardarDatosCliente = async (clienteId) => {
     const telLimpio = limpiarTelefono(telefonoEditando);
     try {
       const { error } = await supabase
         .from('clientes')
-        .update({ telefono: telLimpio || null })
+        .update({
+          telefono: telLimpio || null,
+          cumpleanos: cumpleEditando || null,
+        })
         .eq('id', clienteId);
       if (error) throw error;
 
-      cancelarEdicionTelefono();
+      cancelarEdicionDatosCliente();
       await cargarDatos();
-      mostrarAviso(telLimpio ? 'Teléfono actualizado.' : 'Teléfono eliminado.');
+      mostrarAviso('Datos del cliente actualizados.');
     } catch (err) {
-      mostrarAviso('No se pudo actualizar el teléfono del cliente.', 'error');
+      mostrarAviso('No se pudieron actualizar los datos del cliente.', 'error');
     }
   };
 
@@ -921,6 +997,17 @@ export default function App() {
                         className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
                       />
                     </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
+                        Fecha de cumpleaños (opcional, +50 pts de regalo)
+                      </label>
+                      <input
+                        type="date"
+                        value={cumpleRegistro}
+                        onChange={(e) => setCumpleRegistro(e.target.value)}
+                        className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
+                      />
+                    </div>
                     <div className="flex gap-2">
                       <button
                         type="button"
@@ -1072,7 +1159,7 @@ export default function App() {
               )}
             </section>
 
-            {/* Últimos movimientos (solo cuando ingresó el cliente) */}
+            {/* Últimos movimientos */}
             {clienteActual && movimientosCliente.length > 0 && (
               <section className="rounded-2xl bg-white p-5 shadow-sm">
                 <h2 className="mb-3 text-sm font-black uppercase tracking-wide text-[#2A1D17]/70">
@@ -1123,8 +1210,8 @@ export default function App() {
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Resumen rápido / Dashboard */}
-            <div className="grid gap-3 sm:grid-cols-3">
+            {/* Resumen rápido / Dashboard (4 tarjetas) */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-2xl border border-[#E64A00]/10 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between text-xs font-bold uppercase text-[#2A1D17]/60">
                   <span>Puntos este mes</span>
@@ -1163,6 +1250,54 @@ export default function App() {
                       </li>
                     ))}
                   </ul>
+                )}
+              </div>
+
+              {/* Cartel: Próximo cumpleaños */}
+              <div className="rounded-2xl border border-[#E64A00]/25 bg-[#C2CEFF]/30 p-4 shadow-sm">
+                <div className="flex items-center justify-between text-xs font-bold uppercase text-[#2A1D17]/70">
+                  <span>Próximo cumple</span>
+                  <Cake className="h-4 w-4 text-[#E64A00]" />
+                </div>
+                {resumenAdmin.proximoCumple ? (
+                  <div className="mt-1.5">
+                    <p className="truncate text-sm font-black text-[#2A1D17]">
+                      {resumenAdmin.proximoCumple.nombre}
+                    </p>
+                    <p className="text-xs font-semibold text-[#E64A00]">
+                      {resumenAdmin.proximoCumple.diasFaltantes === 0
+                        ? `¡Es hoy! (${resumenAdmin.proximoCumple.fechaCorta})`
+                        : resumenAdmin.proximoCumple.diasFaltantes === 1
+                        ? `Falta 1 día (${resumenAdmin.proximoCumple.fechaCorta})`
+                        : `Faltan ${resumenAdmin.proximoCumple.diasFaltantes} días (${resumenAdmin.proximoCumple.fechaCorta})`}
+                    </p>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => regalarBonoCumple(resumenAdmin.proximoCumple)}
+                        className="rounded-lg bg-[#E64A00] px-2.5 py-1 text-[10px] font-black text-white hover:bg-[#c84000]"
+                      >
+                        +50 pts
+                      </button>
+                      {resumenAdmin.proximoCumple.telefono && (
+                        <a
+                          href={linkWhatsappCliente(
+                            resumenAdmin.proximoCumple.telefono,
+                            `¡Feliz cumple ${resumenAdmin.proximoCumple.nombre}! 🎉 Desde Catlab te regalamos 50 puntos extra en tu cuenta del Club para que los disfrutes en tu próxima compra.`
+                          )}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[10px] font-bold text-white hover:bg-emerald-700"
+                        >
+                          Saludar WA
+                        </a>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-[#2A1D17]/55">
+                    Sin fechas de cumpleaños cargadas.
+                  </p>
                 )}
               </div>
             </div>
@@ -1261,17 +1396,30 @@ export default function App() {
                       className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
-                      Teléfono / WhatsApp (opcional)
-                    </label>
-                    <input
-                      type="tel"
-                      value={compraTelefono}
-                      onChange={(e) => setCompraTelefono(e.target.value)}
-                      placeholder="Ej: 3511234567"
-                      className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
-                    />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
+                        WhatsApp (opcional)
+                      </label>
+                      <input
+                        type="tel"
+                        value={compraTelefono}
+                        onChange={(e) => setCompraTelefono(e.target.value)}
+                        placeholder="Ej: 3511234567"
+                        className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
+                        Cumpleaños (opcional)
+                      </label>
+                      <input
+                        type="date"
+                        value={compraCumple}
+                        onChange={(e) => setCompraCumple(e.target.value)}
+                        className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
+                      />
+                    </div>
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
@@ -1346,7 +1494,7 @@ export default function App() {
                   </div>
 
                   <p className="mb-3 text-[11px] text-[#2A1D17]/60">
-                    Tocá un cliente para cargarle una compra o usá los íconos para ajustar puntos, ver canjes o editar teléfono.
+                    Usá los íconos para regalar +50 pts de cumple, ajustar puntos, ver canjes o editar teléfono/cumple.
                   </p>
 
                   <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
@@ -1358,12 +1506,13 @@ export default function App() {
                       </p>
                     ) : (
                       clientesFiltrados.map((c) => {
-                        const editandoTel = clienteEditandoId === c.id;
+                        const editandoDatos = clienteEditandoId === c.id;
                         const ajustandoPts = clienteAjusteId === c.id;
                         const seleccionado =
                           clienteCompraSeleccionado &&
                           String(clienteCompraSeleccionado.id) === String(c.id);
                         const cantCanjes = canjes.filter((x) => String(x.cliente_id) === String(c.id)).length;
+                        const infoCumple = calcularDiasHastaCumple(c.cumpleanos);
                         return (
                           <div
                             key={c.id}
@@ -1377,32 +1526,47 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  !editandoTel && !ajustandoPts && seleccionarClienteParaCompra(c)
+                                  !editandoDatos && !ajustandoPts && seleccionarClienteParaCompra(c)
                                 }
                                 className="flex-1 text-left"
                                 title="Seleccionar para cargar compra"
                               >
                                 <p className="font-bold">{c.nombre}</p>
                                 <p className="text-xs text-[#2A1D17]/65">DNI: {c.dni || '—'}</p>
-                                {!editandoTel && (
-                                  <p className="mt-0.5 text-xs text-[#2A1D17]/75">
-                                    Tel:{' '}
-                                    {c.telefono ? (
-                                      <span className="font-semibold text-[#E64A00]">
-                                        {c.telefono}
+                                {!editandoDatos && (
+                                  <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-[#2A1D17]/75">
+                                    <span>
+                                      Tel:{' '}
+                                      {c.telefono ? (
+                                        <span className="font-semibold text-[#E64A00]">
+                                          {c.telefono}
+                                        </span>
+                                      ) : (
+                                        <span className="italic text-[#2A1D17]/45">Sin cargar</span>
+                                      )}
+                                    </span>
+                                    {infoCumple && (
+                                      <span className="font-semibold text-[#2A1D17]">
+                                        Cumple: {infoCumple.fechaCorta}
                                       </span>
-                                    ) : (
-                                      <span className="italic text-[#2A1D17]/45">Sin cargar</span>
                                     )}
-                                  </p>
+                                  </div>
                                 )}
                               </button>
                               <div className="flex items-center gap-1">
                                 <span className="rounded-full bg-[#C2CEFF] px-2.5 py-0.5 text-xs font-black">
                                   {c.puntos || 0} pts
                                 </span>
-                                {!editandoTel && !ajustandoPts && (
+                                {!editandoDatos && !ajustandoPts && (
                                   <>
+                                    <button
+                                      type="button"
+                                      onClick={() => regalarBonoCumple(c)}
+                                      title={`Regalar +50 pts de cumpleaños a ${c.nombre}`}
+                                      className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
+                                    >
+                                      <Cake className="h-3.5 w-3.5" />
+                                    </button>
                                     <button
                                       type="button"
                                       onClick={() => iniciarAjustePuntos(c)}
@@ -1421,8 +1585,8 @@ export default function App() {
                                     </button>
                                     <button
                                       type="button"
-                                      onClick={() => iniciarEdicionTelefono(c)}
-                                      title={c.telefono ? 'Editar teléfono' : 'Agregar teléfono'}
+                                      onClick={() => iniciarEdicionDatosCliente(c)}
+                                      title="Editar teléfono y cumpleaños"
                                       className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
                                     >
                                       <Pencil className="h-3.5 w-3.5" />
@@ -1432,29 +1596,39 @@ export default function App() {
                               </div>
                             </div>
 
-                            {editandoTel && (
-                              <div className="mt-2 flex items-center gap-2">
-                                <input
-                                  type="tel"
-                                  value={telefonoEditando}
-                                  onChange={(e) => setTelefonoEditando(e.target.value)}
-                                  placeholder="Ej: 3511234567"
-                                  className="flex-1 rounded-lg border border-[#2A1D17]/20 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E64A00]"
-                                />
-                                <button
-                                  type="button"
-                                  onClick={() => guardarTelefonoCliente(c.id)}
-                                  className="rounded-lg bg-[#E64A00] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#c84000]"
-                                >
-                                  Guardar
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={cancelarEdicionTelefono}
-                                  className="rounded-lg border border-[#2A1D17]/15 bg-white px-2 py-1.5 text-xs font-bold text-[#2A1D17]/65"
-                                >
-                                  Cancelar
-                                </button>
+                            {editandoDatos && (
+                              <div className="mt-2 space-y-2 rounded-xl border border-[#E64A00]/20 bg-white p-2.5">
+                                <div className="grid gap-2 sm:grid-cols-2">
+                                  <input
+                                    type="tel"
+                                    value={telefonoEditando}
+                                    onChange={(e) => setTelefonoEditando(e.target.value)}
+                                    placeholder="Teléfono (ej: 3511234567)"
+                                    className="rounded-lg border border-[#2A1D17]/20 px-2.5 py-1.5 text-xs outline-none focus:border-[#E64A00]"
+                                  />
+                                  <input
+                                    type="date"
+                                    value={cumpleEditando}
+                                    onChange={(e) => setCumpleEditando(e.target.value)}
+                                    className="rounded-lg border border-[#2A1D17]/20 px-2.5 py-1.5 text-xs outline-none focus:border-[#E64A00]"
+                                  />
+                                </div>
+                                <div className="flex justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={cancelarEdicionDatosCliente}
+                                    className="rounded-lg border border-[#2A1D17]/15 bg-white px-2.5 py-1 text-xs font-bold text-[#2A1D17]/65"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => guardarDatosCliente(c.id)}
+                                    className="rounded-lg bg-[#E64A00] px-2.5 py-1 text-xs font-bold text-white hover:bg-[#c84000]"
+                                  >
+                                    Guardar
+                                  </button>
+                                </div>
                               </div>
                             )}
 
@@ -1637,7 +1811,7 @@ export default function App() {
               </div>
             )}
 
-            {/* Tab: Canjes (con filtro por cliente y WhatsApp directo) */}
+            {/* Tab: Canjes */}
             {tabAdmin === 'canjes' && (
               <div className="space-y-4 rounded-3xl bg-white p-6 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1772,7 +1946,6 @@ export default function App() {
               >
                 <h2 className="text-lg font-black">Configuración de Catlab</h2>
 
-                {/* Subida de logo / foto del título */}
                 <div className="space-y-2 rounded-2xl border border-[#E64A00]/15 bg-[#FDF1DC]/40 p-4">
                   <label className="block text-xs font-bold uppercase text-[#2A1D17]/70">
                     Foto / Logo del título (header)
