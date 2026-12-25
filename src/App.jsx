@@ -1237,7 +1237,7 @@ export default function App() {
                                             className="rounded-xl border border-[#2A1D17]/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                                         >
                                             <option value="Descuento">Descuento</option>
-                                            <option value="Prenda">Prenda / Producto</option>
+                                            <option value="Producto">Producto / Producto</option>
                                             <option value="Beneficio">Beneficio</option>
                                         </select>
                                         <div className="flex gap-2 sm:col-span-2">
