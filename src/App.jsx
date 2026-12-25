@@ -17,6 +17,11 @@ import {
   RefreshCw,
   Upload,
   X,
+  Search,
+  Download,
+  SlidersHorizontal,
+  Trophy,
+  TrendingUp,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 
@@ -52,6 +57,7 @@ export default function App() {
   const [recompensas, setRecompensas] = useState([]);
   const [clientes, setClientes] = useState([]);
   const [canjes, setCanjes] = useState([]);
+  const [movimientosTodos, setMovimientosTodos] = useState([]);
 
   // Sesión de cliente
   const [clienteActual, setClienteActual] = useState(null);
@@ -68,6 +74,9 @@ export default function App() {
   const [tabAdmin, setTabAdmin] = useState('compra'); // 'compra' | 'catalogo' | 'canjes' | 'config'
   const [clienteCanjesFiltro, setClienteCanjesFiltro] = useState('todos');
 
+  // Buscador de clientes en Admin
+  const [busquedaCliente, setBusquedaCliente] = useState('');
+
   // Form Admin: cargar compra
   const [compraDni, setCompraDni] = useState('');
   const [compraNombre, setCompraNombre] = useState('');
@@ -79,6 +88,12 @@ export default function App() {
   // Edición rápida de teléfono de cliente en Admin
   const [clienteEditandoId, setClienteEditandoId] = useState(null);
   const [telefonoEditando, setTelefonoEditando] = useState('');
+
+  // Ajuste manual de puntos en Admin
+  const [clienteAjusteId, setClienteAjusteId] = useState(null);
+  const [ajustePuntos, setAjustePuntos] = useState('');
+  const [ajusteTipo, setAjusteTipo] = useState('sumar'); // 'sumar' | 'restar'
+  const [ajusteMotivo, setAjusteMotivo] = useState('');
 
   // Form Admin: nueva o editar recompensa
   const [premioEditandoId, setPremioEditandoId] = useState(null);
@@ -101,11 +116,12 @@ export default function App() {
   const cargarDatos = async () => {
     setCargando(true);
     try {
-      const [resCfg, resRec, resCli, resCan] = await Promise.all([
+      const [resCfg, resRec, resCli, resCan, resMov] = await Promise.all([
         supabase.from('configuracion').select('*').limit(1),
         supabase.from('recompensas').select('*').order('puntos_requeridos', { ascending: true }),
         supabase.from('clientes').select('*').order('created_at', { ascending: false }),
         supabase.from('canjes').select('*').order('created_at', { ascending: false }),
+        supabase.from('movimientos').select('*').order('created_at', { ascending: false }),
       ]);
 
       if (resCfg.data && resCfg.data.length > 0) {
@@ -127,6 +143,7 @@ export default function App() {
       if (resRec.data) setRecompensas(resRec.data);
       if (resCli.data) setClientes(resCli.data);
       if (resCan.data) setCanjes(resCan.data);
+      if (resMov.data) setMovimientosTodos(resMov.data);
 
       // Si hay cliente logueado, refrescar sus puntos
       if (clienteActual && resCli.data) {
@@ -175,6 +192,41 @@ export default function App() {
     );
   }, [clienteActual, metaActual]);
 
+  // Resumen rápido (Dashboard Admin)
+  const resumenAdmin = useMemo(() => {
+    const ahora = new Date();
+    const mesActual = ahora.getMonth();
+    const anioActual = ahora.getFullYear();
+
+    const puntosEsteMes = movimientosTodos
+      .filter((m) => {
+        if (Number(m.puntos || 0) <= 0) return false;
+        if (!m.created_at) return false;
+        const fecha = new Date(m.created_at);
+        return fecha.getMonth() === mesActual && fecha.getFullYear() === anioActual;
+      })
+      .reduce((acc, m) => acc + Number(m.puntos || 0), 0);
+
+    const canjesPendientes = canjes.filter((c) => c.estado !== 'Entregado').length;
+
+    const topClientes = [...clientes]
+      .sort((a, b) => Number(b.puntos || 0) - Number(a.puntos || 0))
+      .slice(0, 3);
+
+    return { puntosEsteMes, canjesPendientes, topClientes };
+  }, [movimientosTodos, canjes, clientes]);
+
+  // Clientes filtrados por buscador (nombre o DNI)
+  const clientesFiltrados = useMemo(() => {
+    const q = busquedaCliente.trim().toLowerCase();
+    if (!q) return clientes;
+    return clientes.filter(
+      (c) =>
+        String(c.nombre || '').toLowerCase().includes(q) ||
+        String(c.dni || '').toLowerCase().includes(q)
+    );
+  }, [clientes, busquedaCliente]);
+
   // Canjes filtrados por cliente seleccionado en Admin
   const clienteSeleccionadoCanjes = useMemo(() => {
     if (clienteCanjesFiltro === 'todos') return null;
@@ -189,7 +241,45 @@ export default function App() {
   const linkWhatsapp = (mensaje) =>
     `https://wa.me/${limpiarTelefono(config.whatsapp)}?text=${encodeURIComponent(mensaje)}`;
 
+  const linkWhatsappCliente = (telefono, mensaje) => {
+    let tel = limpiarTelefono(telefono);
+    if (!tel) return null;
+    // Si tiene 10 dígitos (ej: 3511234567), anteponer código de Argentina 549
+    if (tel.length === 10) {
+      tel = `549${tel}`;
+    }
+    return `https://wa.me/${tel}?text=${encodeURIComponent(mensaje)}`;
+  };
+
   const linkInstagram = `https://instagram.com/${(config.instagram || '').replace('@', '')}`;
+
+  // -------------------- EXPORTAR CLIENTES CSV --------------------
+  const exportarClientesCSV = () => {
+    if (!clientes.length) {
+      mostrarAviso('No hay clientes para exportar.', 'error');
+      return;
+    }
+
+    const encabezados = ['Nombre', 'DNI', 'Telefono', 'Puntos'];
+    const filas = clientes.map((c) => [
+      `"${String(c.nombre || '').replace(/"/g, '""')}"`,
+      `"${String(c.dni || '')}"`,
+      `"${String(c.telefono || '')}"`,
+      Number(c.puntos || 0),
+    ]);
+
+    const contenido = [encabezados.join(','), ...filas.map((f) => f.join(','))].join('\n');
+    const blob = new Blob([`\uFEFF${contenido}`], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `clientes-catlab-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    mostrarAviso('Archivo CSV descargado.');
+  };
 
   // -------------------- CLIENTE: LOGIN / REGISTRO POR DNI --------------------
   const manejarIngresoCliente = async (e) => {
@@ -450,7 +540,61 @@ export default function App() {
     }
   };
 
+  // -------------------- ADMIN: AJUSTE MANUAL DE PUNTOS --------------------
+  const iniciarAjustePuntos = (cliente) => {
+    setClienteEditandoId(null);
+    setClienteAjusteId(cliente.id);
+    setAjustePuntos('');
+    setAjusteTipo('sumar');
+    setAjusteMotivo('');
+  };
+
+  const cancelarAjustePuntos = () => {
+    setClienteAjusteId(null);
+    setAjustePuntos('');
+    setAjusteTipo('sumar');
+    setAjusteMotivo('');
+  };
+
+  const guardarAjustePuntos = async (cliente) => {
+    const cantidad = Math.floor(Number(ajustePuntos));
+    if (!cantidad || cantidad <= 0) {
+      mostrarAviso('Ingresá una cantidad de puntos válida.', 'error');
+      return;
+    }
+
+    const delta = ajusteTipo === 'sumar' ? cantidad : -cantidad;
+    const puntosActuales = Number(cliente.puntos || 0);
+    const nuevosPuntos = Math.max(0, puntosActuales + delta);
+    const motivoFinal =
+      ajusteMotivo.trim() || (ajusteTipo === 'sumar' ? 'Ajuste manual (+)' : 'Ajuste manual (-)');
+
+    try {
+      const { error: errUpd } = await supabase
+        .from('clientes')
+        .update({ puntos: nuevosPuntos })
+        .eq('id', cliente.id);
+      if (errUpd) throw errUpd;
+
+      await supabase.from('movimientos').insert({
+        cliente_id: cliente.id,
+        tipo: 'ajuste',
+        puntos: delta,
+        descripcion: motivoFinal,
+      });
+
+      cancelarAjustePuntos();
+      await cargarDatos();
+      mostrarAviso(
+        `${ajusteTipo === 'sumar' ? 'Sumados' : 'Restados'} ${cantidad} pts a ${cliente.nombre}.`
+      );
+    } catch (err) {
+      mostrarAviso('No se pudo realizar el ajuste manual.', 'error');
+    }
+  };
+
   const iniciarEdicionTelefono = (cliente) => {
+    setClienteAjusteId(null);
     setClienteEditandoId(cliente.id);
     setTelefonoEditando(cliente.telefono || '');
   };
@@ -979,12 +1123,56 @@ export default function App() {
           </div>
         ) : (
           <div className="space-y-6">
+            {/* Resumen rápido / Dashboard */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-[#E64A00]/10 bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between text-xs font-bold uppercase text-[#2A1D17]/60">
+                  <span>Puntos este mes</span>
+                  <TrendingUp className="h-4 w-4 text-[#E64A00]" />
+                </div>
+                <p className="mt-2 text-2xl font-black text-[#2A1D17]">
+                  +{resumenAdmin.puntosEsteMes} pts
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#E64A00]/10 bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between text-xs font-bold uppercase text-[#2A1D17]/60">
+                  <span>Canjes pendientes</span>
+                  <CheckCircle2 className="h-4 w-4 text-[#E64A00]" />
+                </div>
+                <p className="mt-2 text-2xl font-black text-[#2A1D17]">
+                  {resumenAdmin.canjesPendientes}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-[#E64A00]/10 bg-white p-4 shadow-sm">
+                <div className="flex items-center justify-between text-xs font-bold uppercase text-[#2A1D17]/60">
+                  <span>Top 3 clientes</span>
+                  <Trophy className="h-4 w-4 text-[#E64A00]" />
+                </div>
+                {resumenAdmin.topClientes.length === 0 ? (
+                  <p className="mt-2 text-xs text-[#2A1D17]/50">Sin datos aún.</p>
+                ) : (
+                  <ul className="mt-1.5 space-y-0.5 text-xs font-semibold">
+                    {resumenAdmin.topClientes.map((tc, idx) => (
+                      <li key={tc.id} className="flex items-center justify-between gap-2">
+                        <span className="truncate">
+                          {idx + 1}. {tc.nombre}
+                        </span>
+                        <span className="font-black text-[#E64A00]">{tc.puntos || 0}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </div>
+
             {/* Tabs Admin */}
             <div className="flex flex-wrap gap-2">
               {[
                 { id: 'compra', label: 'Cargar compra', icon: ShoppingBag },
                 { id: 'catalogo', label: 'Catálogo', icon: Gift },
-                { id: 'canjes', label: `Canjes (${canjes.filter((c) => c.estado !== 'Entregado').length})`, icon: CheckCircle2 },
+                { id: 'canjes', label: `Canjes (${resumenAdmin.canjesPendientes})`, icon: CheckCircle2 },
                 { id: 'config', label: 'Configuración', icon: Settings },
               ].map((t) => {
                 const Icon = t.icon;
@@ -1120,19 +1308,58 @@ export default function App() {
                 </form>
 
                 <div className="rounded-3xl bg-white p-6 shadow-sm">
-                  <h2 className="mb-1 flex items-center gap-2 text-lg font-black">
-                    <UserCheck className="h-5 w-5 text-[#E64A00]" />
-                    Clientes ({clientes.length})
-                  </h2>
-                  <p className="mb-3 text-xs text-[#2A1D17]/60">
-                    Tocá un cliente para seleccionarlo y cargarle una compra rápido.
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <h2 className="flex items-center gap-2 text-lg font-black">
+                      <UserCheck className="h-5 w-5 text-[#E64A00]" />
+                      Clientes ({clientesFiltrados.length})
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={exportarClientesCSV}
+                      title="Exportar clientes a Excel (CSV)"
+                      className="flex items-center gap-1 rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/50 px-2.5 py-1.5 text-[11px] font-bold text-[#2A1D17] hover:bg-[#C2CEFF]/50"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                      Exportar CSV
+                    </button>
+                  </div>
+
+                  {/* Buscador de clientes en tiempo real */}
+                  <div className="relative mb-3">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2A1D17]/40" />
+                    <input
+                      type="text"
+                      value={busquedaCliente}
+                      onChange={(e) => setBusquedaCliente(e.target.value)}
+                      placeholder="Buscar por nombre o DNI..."
+                      className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 py-2 pl-9 pr-8 text-xs font-medium outline-none focus:border-[#E64A00] focus:bg-white"
+                    />
+                    {busquedaCliente && (
+                      <button
+                        type="button"
+                        onClick={() => setBusquedaCliente('')}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#2A1D17]/45 hover:text-[#E64A00]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <p className="mb-3 text-[11px] text-[#2A1D17]/60">
+                    Tocá un cliente para cargarle una compra o usá los íconos para ajustar puntos, ver canjes o editar teléfono.
                   </p>
+
                   <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
-                    {clientes.length === 0 ? (
-                      <p className="text-xs text-[#2A1D17]/60">Aún no hay clientes registrados.</p>
+                    {clientesFiltrados.length === 0 ? (
+                      <p className="text-xs text-[#2A1D17]/60">
+                        {busquedaCliente
+                          ? 'No se encontraron clientes con esa búsqueda.'
+                          : 'Aún no hay clientes registrados.'}
+                      </p>
                     ) : (
-                      clientes.map((c) => {
-                        const editando = clienteEditandoId === c.id;
+                      clientesFiltrados.map((c) => {
+                        const editandoTel = clienteEditandoId === c.id;
+                        const ajustandoPts = clienteAjusteId === c.id;
                         const seleccionado =
                           clienteCompraSeleccionado &&
                           String(clienteCompraSeleccionado.id) === String(c.id);
@@ -1149,13 +1376,15 @@ export default function App() {
                             <div className="flex items-start justify-between gap-2">
                               <button
                                 type="button"
-                                onClick={() => !editando && seleccionarClienteParaCompra(c)}
+                                onClick={() =>
+                                  !editandoTel && !ajustandoPts && seleccionarClienteParaCompra(c)
+                                }
                                 className="flex-1 text-left"
                                 title="Seleccionar para cargar compra"
                               >
                                 <p className="font-bold">{c.nombre}</p>
                                 <p className="text-xs text-[#2A1D17]/65">DNI: {c.dni || '—'}</p>
-                                {!editando && (
+                                {!editandoTel && (
                                   <p className="mt-0.5 text-xs text-[#2A1D17]/75">
                                     Tel:{' '}
                                     {c.telefono ? (
@@ -1172,15 +1401,15 @@ export default function App() {
                                 <span className="rounded-full bg-[#C2CEFF] px-2.5 py-0.5 text-xs font-black">
                                   {c.puntos || 0} pts
                                 </span>
-                                {!editando && (
+                                {!editandoTel && !ajustandoPts && (
                                   <>
                                     <button
                                       type="button"
-                                      onClick={() => seleccionarClienteParaCompra(c)}
-                                      title={`Cargar compra a ${c.nombre}`}
+                                      onClick={() => iniciarAjustePuntos(c)}
+                                      title={`Ajustar puntos manualmente a ${c.nombre}`}
                                       className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
                                     >
-                                      <ShoppingBag className="h-3.5 w-3.5" />
+                                      <SlidersHorizontal className="h-3.5 w-3.5" />
                                     </button>
                                     <button
                                       type="button"
@@ -1203,7 +1432,7 @@ export default function App() {
                               </div>
                             </div>
 
-                            {editando && (
+                            {editandoTel && (
                               <div className="mt-2 flex items-center gap-2">
                                 <input
                                   type="tel"
@@ -1226,6 +1455,52 @@ export default function App() {
                                 >
                                   Cancelar
                                 </button>
+                              </div>
+                            )}
+
+                            {ajustandoPts && (
+                              <div className="mt-2.5 space-y-2 rounded-xl border border-[#E64A00]/20 bg-white p-2.5">
+                                <div className="flex gap-1.5">
+                                  <select
+                                    value={ajusteTipo}
+                                    onChange={(e) => setAjusteTipo(e.target.value)}
+                                    className="rounded-lg border border-[#2A1D17]/20 px-2 py-1.5 text-xs font-bold outline-none focus:border-[#E64A00]"
+                                  >
+                                    <option value="sumar">Sumar (+)</option>
+                                    <option value="restar">Restar (-)</option>
+                                  </select>
+                                  <input
+                                    type="number"
+                                    min="1"
+                                    value={ajustePuntos}
+                                    onChange={(e) => setAjustePuntos(e.target.value)}
+                                    placeholder="Pts"
+                                    className="w-20 rounded-lg border border-[#2A1D17]/20 px-2 py-1.5 text-xs font-semibold outline-none focus:border-[#E64A00]"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={ajusteMotivo}
+                                    onChange={(e) => setAjusteMotivo(e.target.value)}
+                                    placeholder="Motivo (ej: Promo IG)"
+                                    className="flex-1 rounded-lg border border-[#2A1D17]/20 px-2 py-1.5 text-xs outline-none focus:border-[#E64A00]"
+                                  />
+                                </div>
+                                <div className="flex justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={cancelarAjustePuntos}
+                                    className="rounded-lg border border-[#2A1D17]/15 px-2.5 py-1 text-[11px] font-bold text-[#2A1D17]/65"
+                                  >
+                                    Cancelar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => guardarAjustePuntos(c)}
+                                    className="rounded-lg bg-[#E64A00] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#c84000]"
+                                  >
+                                    Aplicar ajuste
+                                  </button>
+                                </div>
                               </div>
                             )}
                           </div>
@@ -1362,7 +1637,7 @@ export default function App() {
               </div>
             )}
 
-            {/* Tab: Canjes (con filtro por cliente) */}
+            {/* Tab: Canjes (con filtro por cliente y WhatsApp directo) */}
             {tabAdmin === 'canjes' && (
               <div className="space-y-4 rounded-3xl bg-white p-6 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1421,39 +1696,69 @@ export default function App() {
                   </p>
                 ) : (
                   <div className="space-y-2.5">
-                    {canjesFiltrados.map((c) => (
-                      <div
-                        key={c.id}
-                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDF1DC]/50 px-4 py-3 text-sm"
-                      >
-                        <div>
-                          <p className="font-bold">
-                            {c.cliente_nombre} — {c.recompensa_titulo}
-                          </p>
-                          <p className="text-xs text-[#2A1D17]/65">
-                            {c.puntos_usados} pts · Estado: <strong>{c.estado}</strong>
-                            {c.created_at && (
-                              <span className="ml-2">
-                                · {new Date(c.created_at).toLocaleDateString('es-AR')}
+                    {canjesFiltrados.map((c) => {
+                      const clienteDelCanje = clientes.find(
+                        (cli) => String(cli.id) === String(c.cliente_id)
+                      );
+                      const mensajeWA = `¡Hola ${c.cliente_nombre}! Tu canje de ${c.recompensa_titulo} (código ${c.codigo || '—'}) ya está listo para retirar o enviar`;
+                      const urlWA = clienteDelCanje?.telefono
+                        ? linkWhatsappCliente(clienteDelCanje.telefono, mensajeWA)
+                        : null;
+
+                      return (
+                        <div
+                          key={c.id}
+                          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDF1DC]/50 px-4 py-3 text-sm"
+                        >
+                          <div>
+                            <p className="font-bold">
+                              {c.cliente_nombre} — {c.recompensa_titulo}
+                            </p>
+                            <p className="text-xs text-[#2A1D17]/65">
+                              {c.puntos_usados} pts · Estado: <strong>{c.estado}</strong>
+                              {c.created_at && (
+                                <span className="ml-2">
+                                  · {new Date(c.created_at).toLocaleDateString('es-AR')}
+                                </span>
+                              )}
+                              {c.codigo && (
+                                <span className="ml-2 rounded-md bg-[#E64A00]/15 px-2 py-0.5 font-black text-[#E64A00]">
+                                  Código: {c.codigo}
+                                </span>
+                              )}
+                            </p>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {urlWA ? (
+                              <a
+                                href={urlWA}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="flex items-center gap-1 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                              >
+                                <MessageCircle className="h-3.5 w-3.5" />
+                                Avisar por WA
+                              </a>
+                            ) : (
+                              <span
+                                title="Cargá el teléfono del cliente para habilitar WhatsApp"
+                                className="rounded-full bg-[#2A1D17]/10 px-3 py-1.5 text-[11px] font-semibold text-[#2A1D17]/50"
+                              >
+                                Sin teléfono
                               </span>
                             )}
-                            {c.codigo && (
-                              <span className="ml-2 rounded-md bg-[#E64A00]/15 px-2 py-0.5 font-black text-[#E64A00]">
-                                Código: {c.codigo}
-                              </span>
+                            {c.estado !== 'Entregado' && (
+                              <button
+                                onClick={() => marcarCanjeEntregado(c.id)}
+                                className="rounded-full bg-[#C2CEFF] px-3 py-1.5 text-xs font-black hover:bg-[#b0c0ff]"
+                              >
+                                Marcar entregado
+                              </button>
                             )}
-                          </p>
+                          </div>
                         </div>
-                        {c.estado !== 'Entregado' && (
-                          <button
-                            onClick={() => marcarCanjeEntregado(c.id)}
-                            className="rounded-full bg-[#C2CEFF] px-3 py-1.5 text-xs font-black hover:bg-[#b0c0ff]"
-                          >
-                            Marcar entregado
-                          </button>
-                        )}
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </div>
