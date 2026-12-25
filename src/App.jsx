@@ -71,6 +71,7 @@ export default function App() {
     const [compraTelefono, setCompraTelefono] = useState('');
     const [compraMonto, setCompraMonto] = useState('');
     const [compraNota, setCompraNota] = useState('');
+    const [clienteCompraSeleccionado, setClienteCompraSeleccionado] = useState(null);
 
     // Edición rápida de teléfono de cliente en Admin
     const [clienteEditandoId, setClienteEditandoId] = useState(null);
@@ -350,6 +351,22 @@ export default function App() {
         setTabAdmin('canjes');
     };
 
+    const seleccionarClienteParaCompra = (cliente) => {
+        setClienteCompraSeleccionado(cliente);
+        setCompraDni(limpiarDNI(cliente.dni || ''));
+        setCompraNombre(cliente.nombre || '');
+        setCompraTelefono(cliente.telefono || '');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        mostrarAviso(`Cliente seleccionado: ${cliente.nombre}`);
+    };
+
+    const limpiarSeleccionCompra = () => {
+        setClienteCompraSeleccionado(null);
+        setCompraDni('');
+        setCompraNombre('');
+        setCompraTelefono('');
+    };
+
     const cargarCompraAdmin = async (e) => {
         e.preventDefault();
         const dniLimpio = limpiarDNI(compraDni);
@@ -419,6 +436,7 @@ export default function App() {
             setCompraTelefono('');
             setCompraMonto('');
             setCompraNota('');
+            setClienteCompraSeleccionado(null);
             await cargarDatos();
             mostrarAviso(`Sumados +${puntosGanados} pts a ${cliente.nombre} (DNI ${dniLimpio}).`);
         } catch (err) {
@@ -951,10 +969,31 @@ export default function App() {
                                         onSubmit={cargarCompraAdmin}
                                         className="space-y-4 rounded-3xl bg-white p-6 shadow-sm"
                                     >
-                                        <h2 className="text-lg font-black">Registrar compra por DNI</h2>
-                                        <p className="text-xs text-[#2A1D17]/65">
-                                            Regla actual: <strong>{config.puntos_por_mil} pts</strong> cada $1.000.
-                                        </p>
+                                        <div className="flex items-start justify-between gap-2">
+                                            <div>
+                                                <h2 className="text-lg font-black">Registrar compra por DNI</h2>
+                                                <p className="text-xs text-[#2A1D17]/65">
+                                                    Regla actual: <strong>{config.puntos_por_mil} pts</strong> cada $1.000.
+                                                </p>
+                                            </div>
+                                            {clienteCompraSeleccionado && (
+                                                <button
+                                                    type="button"
+                                                    onClick={limpiarSeleccionCompra}
+                                                    className="rounded-lg border border-[#2A1D17]/15 px-2.5 py-1 text-[11px] font-bold text-[#E64A00] hover:bg-[#FDF1DC]"
+                                                >
+                                                    Limpiar
+                                                </button>
+                                            )}
+                                        </div>
+
+                                        {clienteCompraSeleccionado && (
+                                            <div className="rounded-xl bg-[#C2CEFF]/35 px-3 py-2 text-xs font-semibold text-[#2A1D17]">
+                                                Cargando compra para: <strong>{clienteCompraSeleccionado.nombre}</strong> (DNI{' '}
+                                                {clienteCompraSeleccionado.dni})
+                                            </div>
+                                        )}
+
                                         <div>
                                             <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
                                                 DNI del cliente (sin puntos)
@@ -963,7 +1002,10 @@ export default function App() {
                                                 type="text"
                                                 inputMode="numeric"
                                                 value={compraDni}
-                                                onChange={(e) => setCompraDni(limpiarDNI(e.target.value))}
+                                                onChange={(e) => {
+                                                    setCompraDni(limpiarDNI(e.target.value));
+                                                    if (clienteCompraSeleccionado) setClienteCompraSeleccionado(null);
+                                                }}
                                                 placeholder="Ej: 40123456"
                                                 className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm font-semibold outline-none focus:border-[#E64A00]"
                                                 required
@@ -1028,50 +1070,67 @@ export default function App() {
                                     </form>
 
                                     <div className="rounded-3xl bg-white p-6 shadow-sm">
-                                        <h2 className="mb-3 flex items-center gap-2 text-lg font-black">
+                                        <h2 className="mb-1 flex items-center gap-2 text-lg font-black">
                                             <UserCheck className="h-5 w-5 text-[#E64A00]" />
                                             Clientes ({clientes.length})
                                         </h2>
+                                        <p className="mb-3 text-xs text-[#2A1D17]/60">
+                                            Tocá un cliente para seleccionarlo y cargarle una compra rápido.
+                                        </p>
                                         <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
                                             {clientes.length === 0 ? (
                                                 <p className="text-xs text-[#2A1D17]/60">Aún no hay clientes registrados.</p>
                                             ) : (
                                                 clientes.map((c) => {
                                                     const editando = clienteEditandoId === c.id;
+                                                    const seleccionado =
+                                                        clienteCompraSeleccionado &&
+                                                        String(clienteCompraSeleccionado.id) === String(c.id);
                                                     const cantCanjes = canjes.filter((x) => String(x.cliente_id) === String(c.id)).length;
                                                     return (
                                                         <div
                                                             key={c.id}
-                                                            className="rounded-xl bg-[#FDF1DC]/60 px-3 py-2.5 text-sm"
+                                                            className={`rounded-xl border px-3 py-2.5 text-sm transition ${seleccionado
+                                                                    ? 'border-[#E64A00] bg-[#E64A00]/10'
+                                                                    : 'border-transparent bg-[#FDF1DC]/60 hover:bg-[#FDF1DC]'
+                                                                }`}
                                                         >
                                                             <div className="flex items-start justify-between gap-2">
-                                                                <div>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => !editando && seleccionarClienteParaCompra(c)}
+                                                                    className="flex-1 text-left"
+                                                                    title="Seleccionar para cargar compra"
+                                                                >
                                                                     <p className="font-bold">{c.nombre}</p>
                                                                     <p className="text-xs text-[#2A1D17]/65">DNI: {c.dni || '—'}</p>
                                                                     {!editando && (
                                                                         <p className="mt-0.5 text-xs text-[#2A1D17]/75">
                                                                             Tel:{' '}
                                                                             {c.telefono ? (
-                                                                                <a
-                                                                                    href={`https://wa.me/${limpiarTelefono(c.telefono)}`}
-                                                                                    target="_blank"
-                                                                                    rel="noreferrer"
-                                                                                    className="font-semibold text-[#E64A00] hover:underline"
-                                                                                >
+                                                                                <span className="font-semibold text-[#E64A00]">
                                                                                     {c.telefono}
-                                                                                </a>
+                                                                                </span>
                                                                             ) : (
                                                                                 <span className="italic text-[#2A1D17]/45">Sin cargar</span>
                                                                             )}
                                                                         </p>
                                                                     )}
-                                                                </div>
-                                                                <div className="flex items-center gap-1.5">
+                                                                </button>
+                                                                <div className="flex items-center gap-1">
                                                                     <span className="rounded-full bg-[#C2CEFF] px-2.5 py-0.5 text-xs font-black">
                                                                         {c.puntos || 0} pts
                                                                     </span>
                                                                     {!editando && (
                                                                         <>
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => seleccionarClienteParaCompra(c)}
+                                                                                title={`Cargar compra a ${c.nombre}`}
+                                                                                className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
+                                                                            >
+                                                                                <ShoppingBag className="h-3.5 w-3.5" />
+                                                                            </button>
                                                                             <button
                                                                                 type="button"
                                                                                 onClick={() => verCanjesDeCliente(c.id)}
