@@ -9,6 +9,7 @@ import {
   Settings,
   Target,
   Trash2,
+  Pencil,
   CheckCircle2,
   ArrowLeft,
   Sparkles,
@@ -69,7 +70,8 @@ export default function App() {
   const [compraMonto, setCompraMonto] = useState('');
   const [compraNota, setCompraNota] = useState('');
 
-  // Form Admin: nueva recompensa
+  // Form Admin: nueva o editar recompensa
+  const [premioEditandoId, setPremioEditandoId] = useState(null);
   const [premioTitulo, setPremioTitulo] = useState('');
   const [premioDesc, setPremioDesc] = useState('');
   const [premioPuntos, setPremioPuntos] = useState('');
@@ -388,7 +390,24 @@ export default function App() {
     }
   };
 
-  const agregarRecompensa = async (e) => {
+  const iniciarEdicionRecompensa = (recompensa) => {
+    setPremioEditandoId(recompensa.id);
+    setPremioTitulo(recompensa.titulo || '');
+    setPremioDesc(recompensa.descripcion || '');
+    setPremioPuntos(String(recompensa.puntos_requeridos ?? ''));
+    setPremioCategoria(recompensa.categoria || 'Descuento');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const cancelarEdicionRecompensa = () => {
+    setPremioEditandoId(null);
+    setPremioTitulo('');
+    setPremioDesc('');
+    setPremioPuntos('');
+    setPremioCategoria('Descuento');
+  };
+
+  const guardarRecompensa = async (e) => {
     e.preventDefault();
     const pts = Number(premioPuntos);
     if (!premioTitulo.trim() || !pts || pts <= 0) {
@@ -396,28 +415,43 @@ export default function App() {
       return;
     }
 
-    try {
-      const { error } = await supabase.from('recompensas').insert({
-        titulo: premioTitulo.trim(),
-        descripcion: premioDesc.trim(),
-        puntos_requeridos: pts,
-        categoria: premioCategoria,
-      });
-      if (error) throw error;
+    const payload = {
+      titulo: premioTitulo.trim(),
+      descripcion: premioDesc.trim(),
+      puntos_requeridos: pts,
+      categoria: premioCategoria,
+    };
 
-      setPremioTitulo('');
-      setPremioDesc('');
-      setPremioPuntos('');
+    try {
+      if (premioEditandoId) {
+        const { error } = await supabase
+          .from('recompensas')
+          .update(payload)
+          .eq('id', premioEditandoId);
+        if (error) throw error;
+        mostrarAviso('Premio actualizado correctamente.');
+      } else {
+        const { error } = await supabase.from('recompensas').insert(payload);
+        if (error) throw error;
+        mostrarAviso('Premio agregado al catálogo.');
+      }
+
+      cancelarEdicionRecompensa();
       await cargarDatos();
-      mostrarAviso('Premio agregado al catálogo.');
     } catch (err) {
-      mostrarAviso('No se pudo agregar el premio.', 'error');
+      mostrarAviso(
+        premioEditandoId ? 'No se pudo actualizar el premio.' : 'No se pudo agregar el premio.',
+        'error'
+      );
     }
   };
 
   const eliminarRecompensa = async (id) => {
     try {
       await supabase.from('recompensas').delete().eq('id', id);
+      if (premioEditandoId === id) {
+        cancelarEdicionRecompensa();
+      }
       await cargarDatos();
       mostrarAviso('Premio eliminado.');
     } catch (err) {
@@ -952,14 +986,27 @@ export default function App() {
               </div>
             )}
 
-            {/* Tab: Catálogo */}
+            {/* Tab: Catálogo (agregar y editar) */}
             {tabAdmin === 'catalogo' && (
               <div className="space-y-6">
                 <form
-                  onSubmit={agregarRecompensa}
+                  onSubmit={guardarRecompensa}
                   className="grid gap-3 rounded-3xl bg-white p-6 shadow-sm sm:grid-cols-2"
                 >
-                  <h2 className="text-lg font-black sm:col-span-2">Agregar premio al catálogo</h2>
+                  <div className="flex items-center justify-between sm:col-span-2">
+                    <h2 className="text-lg font-black">
+                      {premioEditandoId ? 'Editar premio' : 'Agregar premio al catálogo'}
+                    </h2>
+                    {premioEditandoId && (
+                      <button
+                        type="button"
+                        onClick={cancelarEdicionRecompensa}
+                        className="text-xs font-bold text-[#E64A00] hover:underline"
+                      >
+                        Cancelar edición
+                      </button>
+                    )}
+                  </div>
                   <input
                     type="text"
                     value={premioTitulo}
@@ -993,32 +1040,71 @@ export default function App() {
                     <option value="Prenda">Prenda / Producto</option>
                     <option value="Beneficio">Beneficio</option>
                   </select>
-                  <button
-                    type="submit"
-                    className="flex items-center justify-center gap-1.5 rounded-xl bg-[#E64A00] py-2.5 text-sm font-black text-white sm:col-span-2"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Agregar premio
-                  </button>
+                  <div className="flex gap-2 sm:col-span-2">
+                    {premioEditandoId && (
+                      <button
+                        type="button"
+                        onClick={cancelarEdicionRecompensa}
+                        className="w-1/3 rounded-xl border border-[#2A1D17]/15 py-2.5 text-sm font-bold text-[#2A1D17]/70 hover:bg-[#FDF1DC]"
+                      >
+                        Cancelar
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#E64A00] py-2.5 text-sm font-black text-white hover:bg-[#c84000]"
+                    >
+                      {premioEditandoId ? (
+                        <>
+                          <Pencil className="h-4 w-4" />
+                          Guardar cambios
+                        </>
+                      ) : (
+                        <>
+                          <Plus className="h-4 w-4" />
+                          Agregar premio
+                        </>
+                      )}
+                    </button>
+                  </div>
                 </form>
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   {recompensas.map((r) => (
                     <div
                       key={r.id}
-                      className="flex items-start justify-between rounded-2xl bg-white p-4 shadow-sm"
+                      className={`flex items-start justify-between rounded-2xl border bg-white p-4 shadow-sm ${
+                        premioEditandoId === r.id ? 'border-[#E64A00]' : 'border-transparent'
+                      }`}
                     >
                       <div>
-                        <p className="text-sm font-black">{r.titulo}</p>
-                        <p className="text-xs font-bold text-[#E64A00]">{r.puntos_requeridos} pts</p>
+                        <span className="rounded-full bg-[#C2CEFF]/50 px-2 py-0.5 text-[10px] font-bold">
+                          {r.categoria || 'Premio'}
+                        </span>
+                        <p className="mt-1.5 text-sm font-black">{r.titulo}</p>
+                        {r.descripcion && (
+                          <p className="text-xs text-[#2A1D17]/65">{r.descripcion}</p>
+                        )}
+                        <p className="mt-1 text-xs font-bold text-[#E64A00]">
+                          {r.puntos_requeridos} pts
+                        </p>
                       </div>
-                      <button
-                        onClick={() => eliminarRecompensa(r.id)}
-                        className="rounded-lg p-1.5 text-[#2A1D17]/50 hover:bg-red-50 hover:text-red-600"
-                        title="Eliminar"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={() => iniciarEdicionRecompensa(r)}
+                          className="rounded-lg p-1.5 text-[#2A1D17]/60 hover:bg-[#C2CEFF]/40 hover:text-[#2A1D17]"
+                          title="Editar premio"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={() => eliminarRecompensa(r.id)}
+                          className="rounded-lg p-1.5 text-[#2A1D17]/50 hover:bg-red-50 hover:text-red-600"
+                          title="Eliminar premio"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
