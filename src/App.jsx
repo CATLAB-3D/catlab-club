@@ -65,6 +65,64 @@ const calcularDiasHastaCumple = (fechaStr) => {
   return { dias, fechaCorta };
 };
 
+// Silueta minimalista de gato para la credencial digital
+const SiluetaGato = ({ className = 'h-10 w-10' }) => (
+  <svg viewBox="0 0 64 64" fill="currentColor" className={className} aria-hidden="true">
+    <path d="M18 10L25 22C27.2 21.3 29.5 21 32 21C34.5 21 36.8 21.3 39 22L46 10C46.8 8.7 48.8 9.1 49 10.6L50.8 24.5C53.4 27.6 55 31.6 55 36C55 47.6 44.7 56 32 56C19.3 56 9 47.6 9 36C9 31.6 10.6 27.6 13.2 24.5L15 10.6C15.2 9.1 17.2 8.7 18 10Z" />
+  </svg>
+);
+
+// Confeti sin librerías externas
+const Confeti = ({ activo }) => {
+  const piezas = useMemo(
+    () =>
+      Array.from({ length: 48 }, (_, i) => ({
+        id: i,
+        left: `${(i * 2.13) % 100}%`,
+        delay: `${(i % 10) * 0.08}s`,
+        duration: `${2.2 + (i % 5) * 0.35}s`,
+        color: ['#E64A00', '#C2CEFF', '#FDF1DC', '#FFB703', '#2A1D17', '#6C8CFF'][i % 6],
+        size: i % 3 === 0 ? 'w-3 h-3 rounded-full' : 'w-2.5 h-4 rounded-sm',
+        rotate: (i * 37) % 360,
+      })),
+    []
+  );
+
+  if (!activo) return null;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">
+      <style>{`
+        @keyframes catlab-confeti-fall {
+          0% {
+            transform: translateY(-10vh) rotate(0deg);
+            opacity: 1;
+          }
+          85% {
+            opacity: 1;
+          }
+          100% {
+            transform: translateY(105vh) rotate(720deg);
+            opacity: 0;
+          }
+        }
+      `}</style>
+      {piezas.map((p) => (
+        <span
+          key={p.id}
+          className={`absolute top-0 ${p.size}`}
+          style={{
+            left: p.left,
+            backgroundColor: p.color,
+            animation: `catlab-confeti-fall ${p.duration} ease-in ${p.delay} forwards`,
+            transform: `rotate(${p.rotate}deg)`,
+          }}
+        />
+      ))}
+    </div>
+  );
+};
+
 const CONFIG_INICIAL = {
   whatsapp: '5493518085027',
   instagram: 'catlab.3d',
@@ -76,6 +134,7 @@ export default function App() {
   const [modo, setModo] = useState('cliente'); // 'cliente' | 'admin'
   const [cargando, setCargando] = useState(true);
   const [aviso, setAviso] = useState(null); // { tipo: 'ok' | 'error', texto: string }
+  const [mostrarConfeti, setMostrarConfeti] = useState(false);
 
   // Datos desde Supabase
   const [config, setConfig] = useState(CONFIG_INICIAL);
@@ -140,6 +199,12 @@ export default function App() {
   const mostrarAviso = (texto, tipo = 'ok') => {
     setAviso({ texto, tipo });
     setTimeout(() => setAviso(null), 4000);
+  };
+
+  const lanzarConfeti = () => {
+    setMostrarConfeti(false);
+    setTimeout(() => setMostrarConfeti(true), 10);
+    setTimeout(() => setMostrarConfeti(false), 3800);
   };
 
   const cargarDatos = async () => {
@@ -469,13 +534,16 @@ export default function App() {
       setClienteActual(actualizado);
       await cargarDatos();
 
+      lanzarConfeti();
       mostrarAviso(`¡Canje solicitado! Tu código es #${codigoCanje}. Te abrimos WhatsApp.`);
-      window.open(
-        linkWhatsapp(
-          `¡Hola Catlab! Soy ${clienteActual.nombre} (DNI ${clienteActual.dni}) y canjeé "${recompensa.titulo}" por ${costo} pts. Mi código de seguridad es: ${codigoCanje}`
-        ),
-        '_blank'
-      );
+      setTimeout(() => {
+        window.open(
+          linkWhatsapp(
+            `¡Hola Catlab! Soy ${clienteActual.nombre} (DNI ${clienteActual.dni}) y canjeé "${recompensa.titulo}" por ${costo} pts. Mi código de seguridad es: ${codigoCanje}`
+          ),
+          '_blank'
+        );
+      }, 900);
     } catch (err) {
       mostrarAviso('No se pudo completar el canje. Intentá de nuevo.', 'error');
     }
@@ -851,6 +919,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#FDF1DC] text-[#2A1D17] font-sans">
+      <Confeti activo={mostrarConfeti} />
+
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-[#E64A00]/15 bg-[#FDF1DC]/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
@@ -960,17 +1030,58 @@ export default function App() {
         ) : modo === 'cliente' ? (
           /* ======================= VISTA CLIENTE ======================= */
           <div className="space-y-8">
+            {/* Banner: Cómo funciona (en 3 pasos) */}
+            <section className="rounded-3xl border border-[#E64A00]/10 bg-white p-5 shadow-sm">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h2 className="text-xs font-black uppercase tracking-wider text-[#E64A00]">
+                  ¿Cómo funciona Catlab Club?
+                </h2>
+                <span className="rounded-full bg-[#C2CEFF]/50 px-2.5 py-0.5 text-[11px] font-bold text-[#2A1D17]">
+                  {config.puntos_por_mil} pts cada $1.000
+                </span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="flex items-center gap-3 rounded-2xl bg-[#FDF1DC]/60 p-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C2CEFF] text-[#2A1D17]">
+                    <ShoppingBag className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black">1. Comprá</p>
+                    <p className="text-[11px] text-[#2A1D17]/70">Decinos tu DNI al comprar</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl bg-[#FDF1DC]/60 p-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#E64A00]/15 text-[#E64A00]">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black">2. Sumá puntos</p>
+                    <p className="text-[11px] text-[#2A1D17]/70">Se acumulan en tu credencial</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3 rounded-2xl bg-[#FDF1DC]/60 p-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#C2CEFF] text-[#2A1D17]">
+                    <Gift className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-black">3. Canjeá premios</p>
+                    <p className="text-[11px] text-[#2A1D17]/70">Elegí tu premio y disfrutalo</p>
+                  </div>
+                </div>
+              </div>
+            </section>
+
             {!clienteActual ? (
               <div className="mx-auto max-w-md rounded-3xl border border-[#E64A00]/10 bg-white p-8 shadow-sm">
                 <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#C2CEFF] text-[#2A1D17]">
-                  <Sparkles className="h-6 w-6" />
+                  <SiluetaGato className="h-7 w-7" />
                 </div>
 
                 <h1 className="text-2xl font-black text-[#2A1D17]">
                   ¡Sumá puntos con cada compra!
                 </h1>
                 <p className="mt-2 text-sm text-[#2A1D17]/70">
-                  Ingresá tu <strong>DNI sin puntos</strong> para ver tus puntos, elegir tu meta y canjear premios.
+                  Ingresá tu <strong>DNI sin puntos</strong> para ver tu credencial, elegir tu meta y canjear premios.
                 </p>
 
                 {!necesitaRegistro ? (
@@ -1060,36 +1171,71 @@ export default function App() {
                 )}
               </div>
             ) : (
-              /* Tarjeta principal de puntos */
-              <div className="rounded-3xl border border-[#E64A00]/10 bg-white p-6 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-bold uppercase tracking-wide text-[#E64A00]">
-                      Hola, {clienteActual.nombre} · DNI {clienteActual.dni}
-                    </p>
-                    <div className="mt-1 flex items-baseline gap-2">
-                      <span className="text-5xl font-black text-[#2A1D17]">
-                        {clienteActual.puntos || 0}
+              /* Tarjeta digital estilo credencial */
+              <div className="space-y-4">
+                <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#2A1D17] via-[#3A2820] to-[#E64A00] p-6 text-white shadow-xl">
+                  {/* Decoración suave */}
+                  <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-[#C2CEFF]/20 blur-2xl" />
+                  <div className="pointer-events-none absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-[#FDF1DC]/15 blur-2xl" />
+
+                  <div className="relative flex flex-wrap items-start justify-between gap-4">
+                    <div className="flex items-center gap-4">
+                      {/* Foto de perfil: silueta de gato */}
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-[#FDF1DC]/60 bg-[#C2CEFF] text-[#2A1D17] shadow-md">
+                        <SiluetaGato className="h-10 w-10" />
+                      </div>
+                      <div>
+                        <span className="inline-block rounded-full bg-[#FDF1DC]/20 px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest text-[#FDF1DC]">
+                          Credencial Socio · Catlab Club
+                        </span>
+                        <h1 className="mt-1 text-2xl font-black tracking-tight text-white">
+                          {clienteActual.nombre}
+                        </h1>
+                        <p className="text-xs font-semibold tracking-wider text-[#C2CEFF]">
+                          DNI {clienteActual.dni}
+                        </p>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={() => {
+                        setClienteActual(null);
+                        setDniLogin('');
+                        setNecesitaRegistro(false);
+                      }}
+                      className="flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white backdrop-blur transition hover:bg-white/20"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Salir
+                    </button>
+                  </div>
+
+                  <div className="relative mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-white/15 pt-4">
+                    <div>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-[#FDF1DC]/75">
+                        Puntos disponibles
+                      </p>
+                      <div className="mt-0.5 flex items-baseline gap-2">
+                        <span className="text-5xl font-black tracking-tight text-white">
+                          {clienteActual.puntos || 0}
+                        </span>
+                        <span className="text-sm font-bold text-[#C2CEFF]">pts</span>
+                      </div>
+                    </div>
+                    <div className="text-right">
+                      <span className="text-lg font-black tracking-tight text-[#FDF1DC]/90">
+                        catlab
                       </span>
-                      <span className="text-sm font-bold text-[#2A1D17]/60">pts disponibles</span>
+                      <p className="text-[10px] font-semibold uppercase tracking-widest text-white/60">
+                        Miembro Activo
+                      </p>
                     </div>
                   </div>
-                  <button
-                    onClick={() => {
-                      setClienteActual(null);
-                      setDniLogin('');
-                      setNecesitaRegistro(false);
-                    }}
-                    className="flex items-center gap-1.5 rounded-full border border-[#2A1D17]/15 px-3 py-1.5 text-xs font-bold text-[#2A1D17]/70 hover:bg-[#FDF1DC]"
-                  >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Salir
-                  </button>
                 </div>
 
                 {/* Barra de meta */}
                 {metaActual && (
-                  <div className="mt-6 rounded-2xl bg-[#C2CEFF]/35 p-4">
+                  <div className="rounded-3xl border border-[#E64A00]/10 bg-white p-5 shadow-sm">
                     <div className="flex items-center justify-between gap-2 text-sm font-bold">
                       <span className="flex items-center gap-1.5">
                         <Target className="h-4 w-4 text-[#E64A00]" />
@@ -1099,7 +1245,7 @@ export default function App() {
                         {clienteActual.puntos || 0} / {metaActual.puntos_requeridos} pts
                       </span>
                     </div>
-                    <div className="mt-2.5 h-3 w-full overflow-hidden rounded-full bg-white">
+                    <div className="mt-2.5 h-3 w-full overflow-hidden rounded-full bg-[#C2CEFF]/35">
                       <div
                         className="h-full rounded-full bg-[#E64A00] transition-all duration-500"
                         style={{ width: `${progresoMeta}%` }}
