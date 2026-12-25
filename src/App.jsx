@@ -604,7 +604,16 @@ export default function App() {
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-[#E64A00]/15 bg-[#FDF1DC]/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-          <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setModo('cliente');
+              setNecesitaRegistro(false);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            title="Volver al inicio"
+            className="flex cursor-pointer items-center gap-2 transition hover:opacity-85"
+          >
             {config.logo_url ? (
               <img
                 src={config.logo_url}
@@ -622,7 +631,7 @@ export default function App() {
             <span className="rounded-full bg-[#C2CEFF] px-2.5 py-0.5 text-xs font-bold text-[#2A1D17]">
               Club
             </span>
-          </div>
+          </button>
 
           <div className="flex items-center gap-2">
             <a
