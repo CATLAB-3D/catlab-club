@@ -358,6 +358,7 @@ export default function App() {
     e.preventDefault();
     const dniLimpio = limpiarDNI(dniLogin);
     const nombreLimpio = nombreRegistro.trim();
+    const telLimpio = limpiarTelefono(telefonoRegistro);
 
     if (!esDNIValido(dniLimpio)) {
       mostrarAviso('Ingresá un DNI válido de 7 u 8 dígitos (sin puntos).', 'error');
@@ -367,14 +368,22 @@ export default function App() {
       mostrarAviso('Ingresá tu nombre para completar el registro.', 'error');
       return;
     }
+    if (telLimpio.length < 8) {
+      mostrarAviso('Ingresá un número de WhatsApp válido.', 'error');
+      return;
+    }
+    if (!cumpleRegistro) {
+      mostrarAviso('Ingresá tu fecha de cumpleaños para completar el registro.', 'error');
+      return;
+    }
 
     setProcesandoCliente(true);
     try {
       const nuevoCliente = {
         dni: dniLimpio,
         nombre: nombreLimpio,
-        telefono: limpiarTelefono(telefonoRegistro) || null,
-        cumpleanos: cumpleRegistro || null,
+        telefono: telLimpio,
+        cumpleanos: cumpleRegistro,
         puntos: 0,
       };
 
@@ -991,7 +1000,7 @@ export default function App() {
                 ) : (
                   <form onSubmit={manejarRegistroCliente} className="mt-6 space-y-4">
                     <div className="rounded-xl bg-[#C2CEFF]/35 px-3 py-2 text-xs font-semibold text-[#2A1D17]">
-                      ¡Es tu primera vez con DNI <strong>{limpiarDNI(dniLogin)}</strong>! Completá tu nombre para crear tu cuenta.
+                      ¡Es tu primera vez con DNI <strong>{limpiarDNI(dniLogin)}</strong>! Completá tus datos para crear tu cuenta.
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
@@ -1008,7 +1017,7 @@ export default function App() {
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
-                        WhatsApp (opcional, para avisos)
+                        WhatsApp
                       </label>
                       <input
                         type="tel"
@@ -1016,17 +1025,19 @@ export default function App() {
                         onChange={(e) => setTelefonoRegistro(e.target.value)}
                         placeholder="Ej: 3511234567"
                         className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
+                        required
                       />
                     </div>
                     <div>
                       <label className="mb-1 block text-xs font-bold uppercase tracking-wide text-[#2A1D17]/70">
-                        Fecha de cumpleaños (opcional, +50 pts de regalo)
+                        Fecha de Cumpleaños
                       </label>
                       <input
                         type="date"
                         value={cumpleRegistro}
                         onChange={(e) => setCumpleRegistro(e.target.value)}
                         className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
+                        required
                       />
                     </div>
                     <div className="flex gap-2">
@@ -1414,7 +1425,7 @@ export default function App() {
                       type="text"
                       value={compraNombre}
                       onChange={(e) => setCompraNombre(e.target.value)}
-                      placeholder="Ej: Lucas Pérez"
+                      placeholder="Ej: Juan Perez"
                       className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                     />
                   </div>
