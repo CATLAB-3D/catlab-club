@@ -67,8 +67,13 @@ export default function App() {
   // Form Admin: cargar compra
   const [compraDni, setCompraDni] = useState('');
   const [compraNombre, setCompraNombre] = useState('');
+  const [compraTelefono, setCompraTelefono] = useState('');
   const [compraMonto, setCompraMonto] = useState('');
   const [compraNota, setCompraNota] = useState('');
+
+  // Edición rápida de teléfono de cliente en Admin
+  const [clienteEditandoId, setClienteEditandoId] = useState(null);
+  const [telefonoEditando, setTelefonoEditando] = useState('');
 
   // Form Admin: nueva o editar recompensa
   const [premioEditandoId, setPremioEditandoId] = useState(null);
@@ -332,6 +337,7 @@ export default function App() {
     e.preventDefault();
     const dniLimpio = limpiarDNI(compraDni);
     const montoNum = Number(compraMonto);
+    const telLimpio = limpiarTelefono(compraTelefono);
 
     if (!esDNIValido(dniLimpio)) {
       mostrarAviso('Ingresá un DNI válido de 7 u 8 dígitos (sin puntos).', 'error');
@@ -355,15 +361,27 @@ export default function App() {
         const nombreFinal = compraNombre.trim() || `Cliente ${dniLimpio}`;
         const { data: creado, error: errCre } = await supabase
           .from('clientes')
-          .insert({ dni: dniLimpio, nombre: nombreFinal, puntos: puntosGanados })
+          .insert({
+            dni: dniLimpio,
+            nombre: nombreFinal,
+            telefono: telLimpio || null,
+            puntos: puntosGanados,
+          })
           .select()
           .single();
         if (errCre) throw errCre;
         cliente = creado;
       } else {
+        const datosActualizar = {
+          puntos: Number(cliente.puntos || 0) + puntosGanados,
+        };
+        if (telLimpio) {
+          datosActualizar.telefono = telLimpio;
+        }
+
         const { data: actualizado, error: errAct } = await supabase
           .from('clientes')
-          .update({ puntos: Number(cliente.puntos || 0) + puntosGanados })
+          .update(datosActualizar)
           .eq('id', cliente.id)
           .select()
           .single();
@@ -381,12 +399,40 @@ export default function App() {
 
       setCompraDni('');
       setCompraNombre('');
+      setCompraTelefono('');
       setCompraMonto('');
       setCompraNota('');
       await cargarDatos();
       mostrarAviso(`Sumados +${puntosGanados} pts a ${cliente.nombre} (DNI ${dniLimpio}).`);
     } catch (err) {
       mostrarAviso('Error al registrar la compra en Supabase.', 'error');
+    }
+  };
+
+  const iniciarEdicionTelefono = (cliente) => {
+    setClienteEditandoId(cliente.id);
+    setTelefonoEditando(cliente.telefono || '');
+  };
+
+  const cancelarEdicionTelefono = () => {
+    setClienteEditandoId(null);
+    setTelefonoEditando('');
+  };
+
+  const guardarTelefonoCliente = async (clienteId) => {
+    const telLimpio = limpiarTelefono(telefonoEditando);
+    try {
+      const { error } = await supabase
+        .from('clientes')
+        .update({ telefono: telLimpio || null })
+        .eq('id', clienteId);
+      if (error) throw error;
+
+      cancelarEdicionTelefono();
+      await cargarDatos();
+      mostrarAviso(telLimpio ? 'Teléfono actualizado.' : 'Teléfono eliminado.');
+    } catch (err) {
+      mostrarAviso('No se pudo actualizar el teléfono del cliente.', 'error');
     }
   };
 
@@ -925,6 +971,18 @@ export default function App() {
                   </div>
                   <div>
                     <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
+                      Teléfono / WhatsApp (opcional)
+                    </label>
+                    <input
+                      type="tel"
+                      value={compraTelefono}
+                      onChange={(e) => setCompraTelefono(e.target.value)}
+                      placeholder="Ej: 3511234567"
+                      className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
                       Monto gastado (ARS)
                     </label>
                     <input
@@ -962,24 +1020,84 @@ export default function App() {
                     <UserCheck className="h-5 w-5 text-[#E64A00]" />
                     Clientes ({clientes.length})
                   </h2>
-                  <div className="max-h-80 space-y-2 overflow-y-auto pr-1">
+                  <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
                     {clientes.length === 0 ? (
                       <p className="text-xs text-[#2A1D17]/60">Aún no hay clientes registrados.</p>
                     ) : (
-                      clientes.map((c) => (
-                        <div
-                          key={c.id}
-                          className="flex items-center justify-between rounded-xl bg-[#FDF1DC]/60 px-3 py-2.5 text-sm"
-                        >
-                          <div>
-                            <p className="font-bold">{c.nombre}</p>
-                            <p className="text-xs text-[#2A1D17]/65">DNI: {c.dni || '—'}</p>
+                      clientes.map((c) => {
+                        const editando = clienteEditandoId === c.id;
+                        return (
+                          <div
+                            key={c.id}
+                            className="rounded-xl bg-[#FDF1DC]/60 px-3 py-2.5 text-sm"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-bold">{c.nombre}</p>
+                                <p className="text-xs text-[#2A1D17]/65">DNI: {c.dni || '—'}</p>
+                                {!editando && (
+                                  <p className="mt-0.5 text-xs text-[#2A1D17]/75">
+                                    Tel:{' '}
+                                    {c.telefono ? (
+                                      <a
+                                        href={`https://wa.me/${limpiarTelefono(c.telefono)}`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-semibold text-[#E64A00] hover:underline"
+                                      >
+                                        {c.telefono}
+                                      </a>
+                                    ) : (
+                                      <span className="italic text-[#2A1D17]/45">Sin cargar</span>
+                                    )}
+                                  </p>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <span className="rounded-full bg-[#C2CEFF] px-2.5 py-0.5 text-xs font-black">
+                                  {c.puntos || 0} pts
+                                </span>
+                                {!editando && (
+                                  <button
+                                    type="button"
+                                    onClick={() => iniciarEdicionTelefono(c)}
+                                    title={c.telefono ? 'Editar teléfono' : 'Agregar teléfono'}
+                                    className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+
+                            {editando && (
+                              <div className="mt-2 flex items-center gap-2">
+                                <input
+                                  type="tel"
+                                  value={telefonoEditando}
+                                  onChange={(e) => setTelefonoEditando(e.target.value)}
+                                  placeholder="Ej: 3511234567"
+                                  className="flex-1 rounded-lg border border-[#2A1D17]/20 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-[#E64A00]"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => guardarTelefonoCliente(c.id)}
+                                  className="rounded-lg bg-[#E64A00] px-2.5 py-1.5 text-xs font-bold text-white hover:bg-[#c84000]"
+                                >
+                                  Guardar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={cancelarEdicionTelefono}
+                                  className="rounded-lg border border-[#2A1D17]/15 bg-white px-2 py-1.5 text-xs font-bold text-[#2A1D17]/65"
+                                >
+                                  Cancelar
+                                </button>
+                              </div>
+                            )}
                           </div>
-                          <span className="rounded-full bg-[#C2CEFF] px-2.5 py-0.5 text-xs font-black">
-                            {c.puntos || 0} pts
-                          </span>
-                        </div>
-                      ))
+                        );
+                      })
                     )}
                   </div>
                 </div>
