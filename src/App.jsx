@@ -205,6 +205,7 @@ const CONFIG_INICIAL = {
     puntos_por_mil: 10,
     logo_url: '',
     puntos_dobles: false,
+    motivo_puntos_dobles: '',
 };
 
 export default function App() {
@@ -277,6 +278,7 @@ export default function App() {
     const [cfgPuntosPorMil, setCfgPuntosPorMil] = useState(CONFIG_INICIAL.puntos_por_mil);
     const [cfgLogoUrl, setCfgLogoUrl] = useState(CONFIG_INICIAL.logo_url);
     const [cfgPuntosDobles, setCfgPuntosDobles] = useState(false);
+    const [cfgMotivoPuntosDobles, setCfgMotivoPuntosDobles] = useState('');
 
     const factorPuntos = config.puntos_dobles ? 2 : 1;
 
@@ -329,6 +331,7 @@ export default function App() {
                     puntos_por_mil: Number(c.puntos_por_mil || CONFIG_INICIAL.puntos_por_mil),
                     logo_url: c.logo_url || '',
                     puntos_dobles: Boolean(c.puntos_dobles),
+                    motivo_puntos_dobles: c.motivo_puntos_dobles || '',
                 };
                 setConfig(cfgNormalizada);
                 setCfgWhatsapp(cfgNormalizada.whatsapp);
@@ -336,6 +339,7 @@ export default function App() {
                 setCfgPuntosPorMil(cfgNormalizada.puntos_por_mil);
                 setCfgLogoUrl(cfgNormalizada.logo_url);
                 setCfgPuntosDobles(cfgNormalizada.puntos_dobles);
+                setCfgMotivoPuntosDobles(cfgNormalizada.motivo_puntos_dobles);
             }
 
             if (resRec.data) setRecompensas(resRec.data);
@@ -1056,6 +1060,7 @@ export default function App() {
             puntos_por_mil: Math.max(1, Number(cfgPuntosPorMil || 10)),
             logo_url: cfgLogoUrl.trim() || null,
             puntos_dobles: Boolean(cfgPuntosDobles),
+            motivo_puntos_dobles: cfgMotivoPuntosDobles.trim(),
         };
 
         try {
@@ -1070,7 +1075,7 @@ export default function App() {
             mostrarAviso('Configuración guardada.');
         } catch (err) {
             mostrarAviso(
-                'No se pudo guardar. Revisá que las columnas logo_url y puntos_dobles existan en configuracion.',
+                'No se pudo guardar. Revisá que las columnas logo_url, puntos_dobles y motivo_puntos_dobles existan en configuracion.',
                 'error'
             );
         }
@@ -1268,7 +1273,7 @@ export default function App() {
                                     ¡HOY PUNTOS DOBLES (x2)!
                                 </p>
                                 <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold">
-                                    Todas tus compras suman el doble
+                                    {config.motivo_puntos_dobles?.trim() || 'Todas tus compras suman el doble'}
                                 </span>
                             </div>
                         )}
@@ -2536,26 +2541,44 @@ export default function App() {
                                 >
                                     <h2 className="text-lg font-black">Configuración de Catlab</h2>
 
-                                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E64A00]/20 bg-amber-50/70 p-4">
+                                    <div className="space-y-3 rounded-2xl border border-[#E64A00]/20 bg-amber-50/70 p-4">
+                                        <div className="flex items-center justify-between gap-3">
+                                            <div>
+                                                <p className="flex items-center gap-1.5 text-sm font-black text-[#2A1D17]">
+                                                    <Zap className="h-4 w-4 text-[#E64A00]" />
+                                                    Días de Puntos Dobles (x2)
+                                                </p>
+                                                <p className="text-[11px] text-[#2A1D17]/70">
+                                                    Duplica los puntos de todas las compras y muestra un banner en la app.
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={() => setCfgPuntosDobles((v) => !v)}
+                                                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-black transition ${cfgPuntosDobles
+                                                        ? 'bg-[#E64A00] text-white'
+                                                        : 'bg-[#2A1D17]/10 text-[#2A1D17]/70'
+                                                    }`}
+                                            >
+                                                {cfgPuntosDobles ? 'ACTIVO' : 'INACTIVO'}
+                                            </button>
+                                        </div>
+
                                         <div>
-                                            <p className="flex items-center gap-1.5 text-sm font-black text-[#2A1D17]">
-                                                <Zap className="h-4 w-4 text-[#E64A00]" />
-                                                Días de Puntos Dobles (x2)
-                                            </p>
-                                            <p className="text-[11px] text-[#2A1D17]/70">
-                                                Duplica los puntos de todas las compras y muestra un banner en la app.
+                                            <label className="mb-1 block text-[11px] font-bold uppercase text-[#2A1D17]/65">
+                                                Motivo / texto a mostrar en el banner (opcional)
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={cfgMotivoPuntosDobles}
+                                                onChange={(e) => setCfgMotivoPuntosDobles(e.target.value)}
+                                                placeholder="Ej: ¡Especial Aniversario Catlab!"
+                                                className="w-full rounded-xl border border-[#2A1D17]/15 bg-white px-3 py-2 text-xs font-medium outline-none focus:border-[#E64A00]"
+                                            />
+                                            <p className="mt-1 text-[10px] text-[#2A1D17]/55">
+                                                Si lo dejás vacío, se mostrará: <em>Todas tus compras suman el doble</em>.
                                             </p>
                                         </div>
-                                        <button
-                                            type="button"
-                                            onClick={() => setCfgPuntosDobles((v) => !v)}
-                                            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-black transition ${cfgPuntosDobles
-                                                    ? 'bg-[#E64A00] text-white'
-                                                    : 'bg-[#2A1D17]/10 text-[#2A1D17]/70'
-                                                }`}
-                                        >
-                                            {cfgPuntosDobles ? 'ACTIVO' : 'INACTIVO'}
-                                        </button>
                                     </div>
 
                                     <div className="space-y-2 rounded-2xl border border-[#E64A00]/15 bg-[#FDF1DC]/40 p-4">
