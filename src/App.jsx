@@ -40,12 +40,13 @@ const formatearPesos = (monto) =>
     maximumFractionDigits: 0,
   }).format(Number(monto || 0));
 
-// Niveles según puntos históricos acumulados (no bajan al canjear)
-const obtenerNivel = (puntosHistoricos = 0, puntosBaseBronce = 10) => {
-  const total = Number(puntosHistoricos || 0);
+// Niveles según puntos ACTUALES del cliente
+const obtenerNivel = (puntosActuales = 0, puntosBaseBronce = 10) => {
+  const total = Number(puntosActuales || 0);
   if (total >= 800) {
     return {
       nombre: 'Oro',
+      rank: 3,
       puntosPorMil: 20,
       siguiente: null,
       faltan: 0,
@@ -62,6 +63,7 @@ const obtenerNivel = (puntosHistoricos = 0, puntosBaseBronce = 10) => {
     const progreso = Math.min(100, Math.round(((total - 300) / (800 - 300)) * 100));
     return {
       nombre: 'Plata',
+      rank: 2,
       puntosPorMil: 15,
       siguiente: 'Oro',
       faltan,
@@ -77,6 +79,7 @@ const obtenerNivel = (puntosHistoricos = 0, puntosBaseBronce = 10) => {
   const progreso = Math.min(100, Math.round((total / 300) * 100));
   return {
     nombre: 'Bronce',
+    rank: 1,
     puntosPorMil: Number(puntosBaseBronce || 10),
     siguiente: 'Plata',
     faltan,
@@ -87,6 +90,14 @@ const obtenerNivel = (puntosHistoricos = 0, puntosBaseBronce = 10) => {
     avatarBorder: 'border-[#FDF1DC]/70',
     barColor: 'bg-[#FDF1DC]',
   };
+};
+
+// Determina qué nivel requiere un premio según sus puntos
+const obtenerNivelRequeridoPremio = (puntosRequeridos = 0) => {
+  const pts = Number(puntosRequeridos || 0);
+  if (pts >= 800) return { nombre: 'Oro', rank: 3, badge: 'bg-amber-200 text-amber-950' };
+  if (pts >= 300) return { nombre: 'Plata', rank: 2, badge: 'bg-[#C2CEFF] text-[#2A1D17]' };
+  return { nombre: 'Bronce', rank: 1, badge: 'bg-orange-100 text-orange-900' };
 };
 
 // Calcula días restantes hasta el próximo cumpleaños (ignora el año de nacimiento)
@@ -257,34 +268,29 @@ export default function App() {
     setTimeout(() => setMostrarConfeti(false), 3800);
   };
 
-  // Mapa de puntos históricos acumulados por cliente_id (solo movimientos positivos)
-  const puntosHistoricosPorCliente = useMemo(() => {
-    const mapa = {};
-    movimientosTodos.forEach((m) => {
-      const pts = Number(m.puntos || 0);
-      if (pts > 0 && m.cliente_id != null) {
-        const key = String(m.cliente_id);
-        mapa[key] = (mapa[key] || 0) + pts;
-      }
-    });
-    return mapa;
-  }, [movimientosTodos]);
-
-  const obtenerPuntosHistoricosCliente = (cliente) => {
-    if (!cliente) return 0;
-    const desdeMovs = puntosHistoricosPorCliente[String(cliente.id)] || 0;
-    return Math.max(desdeMovs, Number(cliente.puntos || 0));
-  };
-
+  // Nivel del cliente actual basado en sus PUNTOS ACTUALES
   const nivelClienteActual = useMemo(() => {
     if (!clienteActual) return null;
-    const historico = obtenerPuntosHistoricosCliente(clienteActual);
-    return {
-      ...obtenerNivel(historico, config.puntos_por_mil),
-      historico,
+    return obtenerNivel(Number(clienteActual.puntos || 0), config.puntos_por_mil);
+  }, [clienteActual, config.puntos_por_mil]);
+
+  // Premios agrupados por nivel (Bronce / Plata / Oro)
+  const premiosPorNivel = useMemo(() => {
+    const grupos = {
+      Bronce: [],
+      Plata: [],
+      Oro: [],
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clienteActual, puntosHistoricosPorCliente, config.puntos_por_mil]);
+    recompensas.forEach((r) => {
+      const nivelReq = obtenerNivelRequeridoPremio(r.puntos_requeridos);
+      grupos[nivelReq.nombre].push({ ...r, nivelReq });
+    });
+    return [
+      { key: 'Bronce', titulo: 'Nivel Bronce', rango: '0 – 299 pts', rank: 1, items: grupos.Bronce },
+      { key: 'Plata', titulo: 'Nivel Plata', rango: '300 – 799 pts', rank: 2, items: grupos.Plata },
+      { key: 'Oro', titulo: 'Nivel Oro', rango: '800+ pts', rank: 3, items: grupos.Oro },
+    ].filter((g) => g.items.length > 0);
+  }, [recompensas]);
 
   const cargarDatos = async () => {
     setCargando(true);
@@ -441,10 +447,9 @@ export default function App() {
       return;
     }
 
-    const encabezados = ['Nombre', 'DNI', 'Telefono', 'Cumpleanos', 'Puntos', 'Nivel', 'PuntosHistoricos'];
+    const encabezados = ['Nombre', 'DNI', 'Telefono', 'Cumpleanos', 'PuntosActuales', 'Nivel'];
     const filas = clientes.map((c) => {
-      const historico = obtenerPuntosHistoricosCliente(c);
-      const nivel = obtenerNivel(historico, config.puntos_por_mil);
+      const nivel = obtenerNivel(Number(c.puntos || 0), config.puntos_por_mil);
       return [
         `"${String(c.nombre || '').replace(/"/g, '""')}"`,
         `"${String(c.dni || '')}"`,
@@ -452,7 +457,6 @@ export default function App() {
         `"${String(c.cumpleanos || '')}"`,
         Number(c.puntos || 0),
         `"${nivel.nombre}"`,
-        historico,
       ];
     });
 
@@ -582,6 +586,13 @@ export default function App() {
     if (!clienteActual) return;
     const puntosCliente = Number(clienteActual.puntos || 0);
     const costo = Number(recompensa.puntos_requeridos || 0);
+    const nivelCliente = obtenerNivel(puntosCliente, config.puntos_por_mil);
+    const nivelReq = obtenerNivelRequeridoPremio(costo);
+
+    if (nivelCliente.rank < nivelReq.rank) {
+      mostrarAviso(`Este premio requiere Nivel ${nivelReq.nombre}.`, 'error');
+      return;
+    }
 
     if (puntosCliente < costo) {
       mostrarAviso(`Te faltan ${costo - puntosCliente} puntos para este premio.`, 'error');
@@ -713,9 +724,9 @@ export default function App() {
         .eq('dni', dniLimpio)
         .maybeSingle();
 
-      // Determinamos el nivel del cliente antes de calcular los puntos de esta compra
-      const historicoActual = cliente ? obtenerPuntosHistoricosCliente(cliente) : 0;
-      const nivelActual = obtenerNivel(historicoActual, config.puntos_por_mil);
+      // Determinamos el nivel del cliente según sus PUNTOS ACTUALES
+      const puntosActuales = cliente ? Number(cliente.puntos || 0) : 0;
+      const nivelActual = obtenerNivel(puntosActuales, config.puntos_por_mil);
       const multiplicador = nivelActual.puntosPorMil;
       const puntosGanados = Math.max(1, Math.floor((montoNum / 1000) * multiplicador));
 
@@ -1009,24 +1020,20 @@ export default function App() {
     }
   };
 
-  // Nivel del cliente que se está cargando en Admin (para mostrar vista previa)
+  // Nivel del cliente que se está cargando en Admin (según sus PUNTOS ACTUALES)
   const nivelCompraPreview = useMemo(() => {
     if (clienteCompraSeleccionado) {
-      return obtenerNivel(
-        obtenerPuntosHistoricosCliente(clienteCompraSeleccionado),
-        config.puntos_por_mil
-      );
+      return obtenerNivel(Number(clienteCompraSeleccionado.puntos || 0), config.puntos_por_mil);
     }
     const dniLimpio = limpiarDNI(compraDni);
     if (esDNIValido(dniLimpio)) {
       const encontrado = clientes.find((c) => limpiarDNI(c.dni) === dniLimpio);
       if (encontrado) {
-        return obtenerNivel(obtenerPuntosHistoricosCliente(encontrado), config.puntos_por_mil);
+        return obtenerNivel(Number(encontrado.puntos || 0), config.puntos_por_mil);
       }
     }
     return obtenerNivel(0, config.puntos_por_mil);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clienteCompraSeleccionado, compraDni, clientes, puntosHistoricosPorCliente, config.puntos_por_mil]);
+  }, [clienteCompraSeleccionado, compraDni, clientes, config.puntos_por_mil]);
 
   return (
     <div className="min-h-screen bg-[#FDF1DC] text-[#2A1D17] font-sans">
@@ -1175,7 +1182,7 @@ export default function App() {
                   </div>
                   <div>
                     <p className="text-xs font-black">2. Subí de nivel</p>
-                    <p className="text-[11px] text-[#2A1D17]/70">Sumás más pts en cada compra</p>
+                    <p className="text-[11px] text-[#2A1D17]/70">Según tus puntos actuales</p>
                   </div>
                 </div>
                 <div className="flex items-center gap-3 rounded-2xl bg-[#FDF1DC]/60 p-3">
@@ -1184,7 +1191,7 @@ export default function App() {
                   </div>
                   <div>
                     <p className="text-xs font-black">3. Canjeá premios</p>
-                    <p className="text-[11px] text-[#2A1D17]/70">Elegí tu premio y disfrutalo</p>
+                    <p className="text-[11px] text-[#2A1D17]/70">Desbloqueá más categorías</p>
                   </div>
                 </div>
               </div>
@@ -1358,7 +1365,7 @@ export default function App() {
                         catlab
                       </span>
                       <p className="text-[10px] font-semibold uppercase tracking-widest text-white/65">
-                        {nivelClienteActual.historico} pts históricos
+                        Nivel actual: {nivelClienteActual.nombre}
                       </p>
                     </div>
                   </div>
@@ -1417,76 +1424,138 @@ export default function App() {
               </div>
             )}
 
-            {/* Catálogo de premios (visible antes y después de ingresar DNI) */}
-            <section>
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            {/* Catálogo de premios dividido por nivel (bloqueados/grisados si el nivel es mayor) */}
+            <section className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="flex items-center gap-2 text-lg font-black">
                   <Gift className="h-5 w-5 text-[#E64A00]" />
-                  Catálogo de premios
+                  Catálogo de premios por nivel
                 </h2>
                 {!clienteActual && (
                   <span className="text-xs font-semibold text-[#2A1D17]/60">
-                    Ingresá tu DNI arriba para fijar metas o canjear
+                    Ingresá tu DNI arriba para desbloquear y canjear
                   </span>
                 )}
               </div>
+
               {recompensas.length === 0 ? (
                 <div className="rounded-2xl bg-white p-6 text-center text-sm text-[#2A1D17]/60">
                   Todavía no hay premios cargados en el catálogo.
                 </div>
               ) : (
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {recompensas.map((rec) => {
-                    const alcanza =
-                      clienteActual &&
-                      Number(clienteActual.puntos || 0) >= Number(rec.puntos_requeridos);
-                    const esMeta = clienteActual && metaActual?.id === rec.id;
-                    return (
-                      <div
-                        key={rec.id}
-                        className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-sm ${
-                          esMeta ? 'border-[#E64A00]' : 'border-[#2A1D17]/10'
-                        }`}
-                      >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="rounded-full bg-[#C2CEFF]/50 px-2.5 py-0.5 text-[11px] font-bold">
-                              {rec.categoria || 'Premio'}
-                            </span>
-                            <span className="text-sm font-black text-[#E64A00]">
-                              {rec.puntos_requeridos} pts
-                            </span>
-                          </div>
-                          <h3 className="mt-3 text-base font-black">{rec.titulo}</h3>
-                          {rec.descripcion && (
-                            <p className="mt-1 text-xs text-[#2A1D17]/70">{rec.descripcion}</p>
-                          )}
+                premiosPorNivel.map((grupo) => {
+                  const bloqueadoPorNivel =
+                    clienteActual && nivelClienteActual && nivelClienteActual.rank < grupo.rank;
+                  return (
+                    <div key={grupo.key} className="space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A1D17]/10 pb-1.5">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-sm font-black text-[#2A1D17]">
+                            {grupo.titulo}
+                          </h3>
+                          <span className="text-xs font-semibold text-[#2A1D17]/55">
+                            ({grupo.rango})
+                          </span>
                         </div>
-                        {clienteActual && (
-                          <div className="mt-4 flex gap-2">
-                            <button
-                              onClick={() => elegirMeta(rec.id)}
-                              className={`flex-1 rounded-xl border py-2 text-xs font-bold transition ${
-                                esMeta
-                                  ? 'border-[#E64A00] bg-[#E64A00]/10 text-[#E64A00]'
-                                  : 'border-[#2A1D17]/15 text-[#2A1D17]/70 hover:bg-[#FDF1DC]'
-                              }`}
-                            >
-                              {esMeta ? 'Meta actual' : 'Fijar meta'}
-                            </button>
-                            <button
-                              onClick={() => solicitarCanje(rec)}
-                              disabled={!alcanza}
-                              className="flex-1 rounded-xl bg-[#E64A00] py-2 text-xs font-bold text-white transition hover:bg-[#c84000] disabled:bg-[#2A1D17]/15 disabled:text-[#2A1D17]/40"
-                            >
-                              {alcanza ? 'Canjear' : 'Faltan pts'}
-                            </button>
-                          </div>
+                        {bloqueadoPorNivel && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-gray-200 px-2.5 py-0.5 text-[11px] font-bold text-gray-600">
+                            <Lock className="h-3 w-3" />
+                            Bloqueado · Requiere {grupo.titulo}
+                          </span>
                         )}
                       </div>
-                    );
-                  })}
-                </div>
+
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {grupo.items.map((rec) => {
+                          const puntosCli = Number(clienteActual?.puntos || 0);
+                          const alcanza =
+                            clienteActual &&
+                            !bloqueadoPorNivel &&
+                            puntosCli >= Number(rec.puntos_requeridos);
+                          const esMeta = clienteActual && metaActual?.id === rec.id;
+
+                          return (
+                            <div
+                              key={rec.id}
+                              className={`flex flex-col justify-between rounded-2xl border p-5 shadow-sm transition ${
+                                bloqueadoPorNivel
+                                  ? 'border-gray-300 bg-gray-100/90 opacity-60 grayscale'
+                                  : esMeta
+                                  ? 'border-[#E64A00] bg-white'
+                                  : 'border-[#2A1D17]/10 bg-white'
+                              }`}
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <div className="flex items-center gap-1.5">
+                                    <span className="rounded-full bg-[#C2CEFF]/50 px-2.5 py-0.5 text-[11px] font-bold">
+                                      {rec.categoria || 'Premio'}
+                                    </span>
+                                    <span
+                                      className={`rounded-full px-2 py-0.5 text-[10px] font-black ${rec.nivelReq.badge}`}
+                                    >
+                                      {rec.nivelReq.nombre}
+                                    </span>
+                                  </div>
+                                  <span
+                                    className={`text-sm font-black ${
+                                      bloqueadoPorNivel ? 'text-gray-500' : 'text-[#E64A00]'
+                                    }`}
+                                  >
+                                    {rec.puntos_requeridos} pts
+                                  </span>
+                                </div>
+                                <h4 className="mt-3 flex items-center gap-1.5 text-base font-black">
+                                  {bloqueadoPorNivel && (
+                                    <Lock className="h-4 w-4 shrink-0 text-gray-500" />
+                                  )}
+                                  {rec.titulo}
+                                </h4>
+                                {rec.descripcion && (
+                                  <p className="mt-1 text-xs text-[#2A1D17]/70">{rec.descripcion}</p>
+                                )}
+                              </div>
+
+                              {clienteActual && (
+                                <div className="mt-4 flex gap-2">
+                                  {bloqueadoPorNivel ? (
+                                    <button
+                                      disabled
+                                      className="flex w-full cursor-not-allowed items-center justify-center gap-1.5 rounded-xl bg-gray-300 py-2 text-xs font-bold text-gray-600"
+                                    >
+                                      <Lock className="h-3.5 w-3.5" />
+                                      Requiere Nivel {rec.nivelReq.nombre}
+                                    </button>
+                                  ) : (
+                                    <>
+                                      <button
+                                        onClick={() => elegirMeta(rec.id)}
+                                        className={`flex-1 rounded-xl border py-2 text-xs font-bold transition ${
+                                          esMeta
+                                            ? 'border-[#E64A00] bg-[#E64A00]/10 text-[#E64A00]'
+                                            : 'border-[#2A1D17]/15 text-[#2A1D17]/70 hover:bg-[#FDF1DC]'
+                                        }`}
+                                      >
+                                        {esMeta ? 'Meta actual' : 'Fijar meta'}
+                                      </button>
+                                      <button
+                                        onClick={() => solicitarCanje(rec)}
+                                        disabled={!alcanza}
+                                        className="flex-1 rounded-xl bg-[#E64A00] py-2 text-xs font-bold text-white transition hover:bg-[#c84000] disabled:bg-[#2A1D17]/15 disabled:text-[#2A1D17]/40"
+                                      >
+                                        {alcanza ? 'Canjear' : 'Faltan pts'}
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
               )}
             </section>
 
@@ -1848,10 +1917,7 @@ export default function App() {
                           String(clienteCompraSeleccionado.id) === String(c.id);
                         const cantCanjes = canjes.filter((x) => String(x.cliente_id) === String(c.id)).length;
                         const infoCumple = calcularDiasHastaCumple(c.cumpleanos);
-                        const nivelCli = obtenerNivel(
-                          obtenerPuntosHistoricosCliente(c),
-                          config.puntos_por_mil
-                        );
+                        const nivelCli = obtenerNivel(Number(c.puntos || 0), config.puntos_por_mil);
                         return (
                           <div
                             key={c.id}
@@ -2116,43 +2182,53 @@ export default function App() {
                 </form>
 
                 <div className="grid gap-3 sm:grid-cols-2">
-                  {recompensas.map((r) => (
-                    <div
-                      key={r.id}
-                      className={`flex items-start justify-between rounded-2xl border bg-white p-4 shadow-sm ${
-                        premioEditandoId === r.id ? 'border-[#E64A00]' : 'border-transparent'
-                      }`}
-                    >
-                      <div>
-                        <span className="rounded-full bg-[#C2CEFF]/50 px-2 py-0.5 text-[10px] font-bold">
-                          {r.categoria || 'Premio'}
-                        </span>
-                        <p className="mt-1.5 text-sm font-black">{r.titulo}</p>
-                        {r.descripcion && (
-                          <p className="text-xs text-[#2A1D17]/65">{r.descripcion}</p>
-                        )}
-                        <p className="mt-1 text-xs font-bold text-[#E64A00]">
-                          {r.puntos_requeridos} pts
-                        </p>
+                  {recompensas.map((r) => {
+                    const nivelReq = obtenerNivelRequeridoPremio(r.puntos_requeridos);
+                    return (
+                      <div
+                        key={r.id}
+                        className={`flex items-start justify-between rounded-2xl border bg-white p-4 shadow-sm ${
+                          premioEditandoId === r.id ? 'border-[#E64A00]' : 'border-transparent'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="rounded-full bg-[#C2CEFF]/50 px-2 py-0.5 text-[10px] font-bold">
+                              {r.categoria || 'Premio'}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-black ${nivelReq.badge}`}
+                            >
+                              {nivelReq.nombre}
+                            </span>
+                          </div>
+                          <p className="mt-1.5 text-sm font-black">{r.titulo}</p>
+                          {r.descripcion && (
+                            <p className="text-xs text-[#2A1D17]/65">{r.descripcion}</p>
+                          )}
+                          <p className="mt-1 text-xs font-bold text-[#E64A00]">
+                            {r.puntos_requeridos} pts
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => iniciarEdicionRecompensa(r)}
+                            className="rounded-lg p-1.5 text-[#2A1D17]/60 hover:bg-[#C2CEFF]/40 hover:text-[#2A1D17]"
+                            title="Editar premio"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={() => eliminarRecompensa(r.id)}
+                            className="rounded-lg p-1.5 text-[#2A1D17]/50 hover:bg-red-50 hover:text-red-600"
+                            title="Eliminar premio"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() => iniciarEdicionRecompensa(r)}
-                          className="rounded-lg p-1.5 text-[#2A1D17]/60 hover:bg-[#C2CEFF]/40 hover:text-[#2A1D17]"
-                          title="Editar premio"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={() => eliminarRecompensa(r.id)}
-                          className="rounded-lg p-1.5 text-[#2A1D17]/50 hover:bg-red-50 hover:text-red-600"
-                          title="Eliminar premio"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             )}
