@@ -92,9 +92,21 @@ const obtenerNivel = (puntosActuales = 0, puntosBaseBronce = 10) => {
   };
 };
 
-// Determina qué nivel requiere un premio según sus puntos
-const obtenerNivelRequeridoPremio = (puntosRequeridos = 0) => {
-  const pts = Number(puntosRequeridos || 0);
+// Determina qué nivel requiere un premio (prioriza nivel_requerido guardado en Supabase)
+const obtenerNivelRequeridoPremio = (recompensa = {}) => {
+  const nivelGuardado = String(recompensa?.nivel_requerido || '').trim().toLowerCase();
+  if (nivelGuardado === 'oro') {
+    return { nombre: 'Oro', rank: 3, badge: 'bg-amber-200 text-amber-950' };
+  }
+  if (nivelGuardado === 'plata') {
+    return { nombre: 'Plata', rank: 2, badge: 'bg-[#C2CEFF] text-[#2A1D17]' };
+  }
+  if (nivelGuardado === 'bronce') {
+    return { nombre: 'Bronce', rank: 1, badge: 'bg-orange-100 text-orange-900' };
+  }
+
+  // Fallback automático por puntos si todavía no se eligió nivel manualmente
+  const pts = Number(recompensa?.puntos_requeridos || 0);
   if (pts >= 800) return { nombre: 'Oro', rank: 3, badge: 'bg-amber-200 text-amber-950' };
   if (pts >= 300) return { nombre: 'Plata', rank: 2, badge: 'bg-[#C2CEFF] text-[#2A1D17]' };
   return { nombre: 'Bronce', rank: 1, badge: 'bg-orange-100 text-orange-900' };
@@ -250,6 +262,7 @@ export default function App() {
   const [premioDesc, setPremioDesc] = useState('');
   const [premioPuntos, setPremioPuntos] = useState('');
   const [premioCategoria, setPremioCategoria] = useState('Descuento');
+  const [premioNivel, setPremioNivel] = useState('Bronce');
 
   // Form Admin: configuración
   const [cfgWhatsapp, setCfgWhatsapp] = useState(CONFIG_INICIAL.whatsapp);
@@ -282,7 +295,7 @@ export default function App() {
       Oro: [],
     };
     recompensas.forEach((r) => {
-      const nivelReq = obtenerNivelRequeridoPremio(r.puntos_requeridos);
+      const nivelReq = obtenerNivelRequeridoPremio(r);
       grupos[nivelReq.nombre].push({ ...r, nivelReq });
     });
     return [
@@ -587,7 +600,7 @@ export default function App() {
     const puntosCliente = Number(clienteActual.puntos || 0);
     const costo = Number(recompensa.puntos_requeridos || 0);
     const nivelCliente = obtenerNivel(puntosCliente, config.puntos_por_mil);
-    const nivelReq = obtenerNivelRequeridoPremio(costo);
+    const nivelReq = obtenerNivelRequeridoPremio(recompensa);
 
     if (nivelCliente.rank < nivelReq.rank) {
       mostrarAviso(`Este premio requiere Nivel ${nivelReq.nombre}.`, 'error');
@@ -899,11 +912,13 @@ export default function App() {
   };
 
   const iniciarEdicionRecompensa = (recompensa) => {
+    const nivelActualPremio = obtenerNivelRequeridoPremio(recompensa);
     setPremioEditandoId(recompensa.id);
     setPremioTitulo(recompensa.titulo || '');
     setPremioDesc(recompensa.descripcion || '');
     setPremioPuntos(String(recompensa.puntos_requeridos ?? ''));
     setPremioCategoria(recompensa.categoria || 'Descuento');
+    setPremioNivel(nivelActualPremio.nombre);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -913,6 +928,7 @@ export default function App() {
     setPremioDesc('');
     setPremioPuntos('');
     setPremioCategoria('Descuento');
+    setPremioNivel('Bronce');
   };
 
   const guardarRecompensa = async (e) => {
@@ -928,6 +944,7 @@ export default function App() {
       descripcion: premioDesc.trim(),
       puntos_requeridos: pts,
       categoria: premioCategoria,
+      nivel_requerido: premioNivel,
     };
 
     try {
@@ -948,7 +965,7 @@ export default function App() {
       await cargarDatos();
     } catch (err) {
       mostrarAviso(
-        premioEditandoId ? 'No se pudo actualizar el premio.' : 'No se pudo agregar el premio.',
+        'No se pudo guardar. Revisá haber creado la columna nivel_requerido en la tabla recompensas de Supabase.',
         'error'
       );
     }
@@ -2098,7 +2115,7 @@ export default function App() {
               </div>
             )}
 
-            {/* Tab: Catálogo (agregar y editar) */}
+            {/* Tab: Catálogo (agregar y editar con selector de Nivel) */}
             {tabAdmin === 'catalogo' && (
               <div className="space-y-6">
                 <form
@@ -2141,18 +2158,37 @@ export default function App() {
                     value={premioDesc}
                     onChange={(e) => setPremioDesc(e.target.value)}
                     placeholder="Descripción breve (opcional)"
-                    className="rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
+                    className="rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00] sm:col-span-2"
                   />
-                  <select
-                    value={premioCategoria}
-                    onChange={(e) => setPremioCategoria(e.target.value)}
-                    className="rounded-xl border border-[#2A1D17]/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
-                  >
-                    <option value="Descuento">Descuento</option>
-                    <option value="Producto">Producto</option>
-                    <option value="Beneficio">Beneficio</option>
-                  </select>
-                  <div className="flex gap-2 sm:col-span-2">
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase text-[#2A1D17]/60">
+                      Categoría
+                    </label>
+                    <select
+                      value={premioCategoria}
+                      onChange={(e) => setPremioCategoria(e.target.value)}
+                      className="w-full rounded-xl border border-[#2A1D17]/15 bg-white px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
+                    >
+                      <option value="Descuento">Descuento</option>
+                      <option value="Producto">Producto</option>
+                      <option value="Beneficio">Beneficio</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-[11px] font-bold uppercase text-[#2A1D17]/60">
+                      Nivel requerido
+                    </label>
+                    <select
+                      value={premioNivel}
+                      onChange={(e) => setPremioNivel(e.target.value)}
+                      className="w-full rounded-xl border border-[#2A1D17]/15 bg-white px-3 py-2.5 text-sm font-semibold outline-none focus:border-[#E64A00]"
+                    >
+                      <option value="Bronce">Bronce</option>
+                      <option value="Plata">Plata</option>
+                      <option value="Oro">Oro</option>
+                    </select>
+                  </div>
+                  <div className="flex gap-2 pt-1 sm:col-span-2">
                     {premioEditandoId && (
                       <button
                         type="button"
@@ -2183,7 +2219,7 @@ export default function App() {
 
                 <div className="grid gap-3 sm:grid-cols-2">
                   {recompensas.map((r) => {
-                    const nivelReq = obtenerNivelRequeridoPremio(r.puntos_requeridos);
+                    const nivelReq = obtenerNivelRequeridoPremio(r);
                     return (
                       <div
                         key={r.id}
