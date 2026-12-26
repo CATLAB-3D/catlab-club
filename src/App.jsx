@@ -24,6 +24,7 @@ import {
     TrendingUp,
     Cake,
     Award,
+    Zap,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
 
@@ -108,7 +109,6 @@ const obtenerNivelRequeridoPremio = (recompensa = {}) => {
         return { nombre: 'Bronce', rank: 1, badge: 'bg-orange-100 text-orange-900' };
     }
 
-    // Fallback automático por puntos si todavía no se eligió nivel manualmente
     const pts = Number(recompensa?.puntos_requeridos || 0);
     if (pts >= 800) return { nombre: 'Oro', rank: 3, badge: 'bg-amber-200 text-amber-950' };
     if (pts >= 300) return { nombre: 'Plata', rank: 2, badge: 'bg-[#C2CEFF] text-[#2A1D17]' };
@@ -204,6 +204,7 @@ const CONFIG_INICIAL = {
     instagram: 'catlab.3d',
     puntos_por_mil: 10,
     logo_url: '',
+    puntos_dobles: false,
 };
 
 export default function App() {
@@ -212,8 +213,8 @@ export default function App() {
     const [aviso, setAviso] = useState(null); // { tipo: 'ok' | 'error', texto: string }
     const [mostrarConfeti, setMostrarConfeti] = useState(false);
 
-    // Modal de felicitación por canje (evita redirección automática y deja ver el confeti)
-    const [canjeExitoso, setCanjeExitoso] = useState(null); // { titulo, codigo, costo, waUrl }
+    // Modal de felicitación por canje
+    const [canjeExitoso, setCanjeExitoso] = useState(null);
 
     // Datos desde Supabase
     const [config, setConfig] = useState(CONFIG_INICIAL);
@@ -259,7 +260,7 @@ export default function App() {
     // Ajuste manual de puntos en Admin
     const [clienteAjusteId, setClienteAjusteId] = useState(null);
     const [ajustePuntos, setAjustePuntos] = useState('');
-    const [ajusteTipo, setAjusteTipo] = useState('sumar'); // 'sumar' | 'restar'
+    const [ajusteTipo, setAjusteTipo] = useState('sumar');
     const [ajusteMotivo, setAjusteMotivo] = useState('');
 
     // Form Admin: nueva o editar recompensa
@@ -275,6 +276,9 @@ export default function App() {
     const [cfgInstagram, setCfgInstagram] = useState(CONFIG_INICIAL.instagram);
     const [cfgPuntosPorMil, setCfgPuntosPorMil] = useState(CONFIG_INICIAL.puntos_por_mil);
     const [cfgLogoUrl, setCfgLogoUrl] = useState(CONFIG_INICIAL.logo_url);
+    const [cfgPuntosDobles, setCfgPuntosDobles] = useState(false);
+
+    const factorPuntos = config.puntos_dobles ? 2 : 1;
 
     const mostrarAviso = (texto, tipo = 'ok') => {
         setAviso({ texto, tipo });
@@ -287,19 +291,13 @@ export default function App() {
         setTimeout(() => setMostrarConfeti(false), 3800);
     };
 
-    // Nivel del cliente actual basado en sus PUNTOS ACTUALES
     const nivelClienteActual = useMemo(() => {
         if (!clienteActual) return null;
         return obtenerNivel(Number(clienteActual.puntos || 0), config.puntos_por_mil);
     }, [clienteActual, config.puntos_por_mil]);
 
-    // Premios agrupados por nivel (Bronce / Plata / Oro)
     const premiosPorNivel = useMemo(() => {
-        const grupos = {
-            Bronce: [],
-            Plata: [],
-            Oro: [],
-        };
+        const grupos = { Bronce: [], Plata: [], Oro: [] };
         recompensas.forEach((r) => {
             const nivelReq = obtenerNivelRequeridoPremio(r);
             grupos[nivelReq.nombre].push({ ...r, nivelReq });
@@ -330,12 +328,14 @@ export default function App() {
                     instagram: (c.instagram || CONFIG_INICIAL.instagram).replace('@', ''),
                     puntos_por_mil: Number(c.puntos_por_mil || CONFIG_INICIAL.puntos_por_mil),
                     logo_url: c.logo_url || '',
+                    puntos_dobles: Boolean(c.puntos_dobles),
                 };
                 setConfig(cfgNormalizada);
                 setCfgWhatsapp(cfgNormalizada.whatsapp);
                 setCfgInstagram(cfgNormalizada.instagram);
                 setCfgPuntosPorMil(cfgNormalizada.puntos_por_mil);
                 setCfgLogoUrl(cfgNormalizada.logo_url);
+                setCfgPuntosDobles(cfgNormalizada.puntos_dobles);
             }
 
             if (resRec.data) setRecompensas(resRec.data);
@@ -372,7 +372,6 @@ export default function App() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
-    // Recompensa meta elegida por el cliente
     const metaActual = useMemo(() => {
         if (!clienteActual) return null;
         if (clienteActual.meta_recompensa_id) {
@@ -389,7 +388,6 @@ export default function App() {
         );
     }, [clienteActual, metaActual]);
 
-    // Resumen rápido (Dashboard Admin) incluyendo Próximo cumpleaños
     const resumenAdmin = useMemo(() => {
         const ahora = new Date();
         const mesActual = ahora.getMonth();
@@ -423,13 +421,11 @@ export default function App() {
         return { puntosEsteMes, canjesPendientes, topClientes, proximoCumple };
     }, [movimientosTodos, canjes, clientes]);
 
-    // Nivel del próximo cumpleañero para botón y WhatsApp dinámico
     const nivelProximoCumple = useMemo(() => {
         if (!resumenAdmin.proximoCumple) return null;
         return obtenerNivel(Number(resumenAdmin.proximoCumple.puntos || 0), config.puntos_por_mil);
     }, [resumenAdmin.proximoCumple, config.puntos_por_mil]);
 
-    // Clientes filtrados por buscador (nombre o DNI)
     const clientesFiltrados = useMemo(() => {
         const q = busquedaCliente.trim().toLowerCase();
         if (!q) return clientes;
@@ -440,7 +436,6 @@ export default function App() {
         );
     }, [clientes, busquedaCliente]);
 
-    // Canjes filtrados por cliente seleccionado en Admin
     const clienteSeleccionadoCanjes = useMemo(() => {
         if (clienteCanjesFiltro === 'todos') return null;
         return clientes.find((c) => String(c.id) === String(clienteCanjesFiltro)) || null;
@@ -465,7 +460,6 @@ export default function App() {
 
     const linkInstagram = `https://instagram.com/${(config.instagram || '').replace('@', '')}`;
 
-    // -------------------- EXPORTAR CLIENTES CSV --------------------
     const exportarClientesCSV = () => {
         if (!clientes.length) {
             mostrarAviso('No hay clientes para exportar.', 'error');
@@ -496,6 +490,37 @@ export default function App() {
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
         mostrarAviso('Archivo CSV descargado.');
+    };
+
+    // -------------------- TOGGLE RÁPIDO DE PUNTOS DOBLES --------------------
+    const alternarPuntosDobles = async () => {
+        const nuevoEstado = !config.puntos_dobles;
+        try {
+            if (config.id) {
+                const { error } = await supabase
+                    .from('configuracion')
+                    .update({ puntos_dobles: nuevoEstado })
+                    .eq('id', config.id);
+                if (error) throw error;
+            } else {
+                const { error } = await supabase
+                    .from('configuracion')
+                    .insert({ ...CONFIG_INICIAL, puntos_dobles: nuevoEstado });
+                if (error) throw error;
+            }
+            setConfig((prev) => ({ ...prev, puntos_dobles: nuevoEstado }));
+            setCfgPuntosDobles(nuevoEstado);
+            mostrarAviso(
+                nuevoEstado
+                    ? '¡Puntos Dobles (x2) ACTIVADOS! Todas las compras suman el doble.'
+                    : 'Puntos Dobles desactivados. Volvió el puntaje normal.'
+            );
+        } catch (err) {
+            mostrarAviso(
+                'No se pudo actualizar. Revisá haber creado la columna puntos_dobles en Supabase.',
+                'error'
+            );
+        }
     };
 
     // -------------------- CLIENTE: LOGIN / REGISTRO POR DNI --------------------
@@ -655,7 +680,6 @@ export default function App() {
             setClienteActual(actualizado);
             await cargarDatos();
 
-            // Lanzamos confeti y mostramos el aviso con el botón hacia WhatsApp (sin redirección automática)
             const waUrl = linkWhatsapp(
                 `¡Hola Catlab! Soy ${clienteActual.nombre} (DNI ${clienteActual.dni}) y canjeé "${recompensa.titulo}" por ${costo} pts. Mi código de seguridad es: ${codigoCanje}`
             );
@@ -750,11 +774,11 @@ export default function App() {
                 .eq('dni', dniLimpio)
                 .maybeSingle();
 
-            // Determinamos el nivel del cliente según sus PUNTOS ACTUALES
             const puntosActuales = cliente ? Number(cliente.puntos || 0) : 0;
             const nivelActual = obtenerNivel(puntosActuales, config.puntos_por_mil);
-            const multiplicador = nivelActual.puntosPorMil;
-            const puntosGanados = Math.max(1, Math.floor((montoNum / 1000) * multiplicador));
+            const multiplicadorBase = nivelActual.puntosPorMil;
+            const multiplicadorFinal = multiplicadorBase * factorPuntos;
+            const puntosGanados = Math.max(1, Math.floor((montoNum / 1000) * multiplicadorFinal));
 
             if (!cliente) {
                 const nombreFinal = compraNombre.trim() || `Cliente ${dniLimpio}`;
@@ -789,12 +813,13 @@ export default function App() {
             }
 
             const detalleBase = compraNota.trim() || `Compra ${formatearPesos(montoNum)}`;
+            const etiquetaX2 = config.puntos_dobles ? ' (x2 Puntos Dobles)' : '';
             await supabase.from('movimientos').insert({
                 cliente_id: cliente.id,
                 tipo: 'compra',
                 monto: montoNum,
                 puntos: puntosGanados,
-                descripcion: `${detalleBase} · Nivel ${nivelActual.nombre} ($1.000 = ${multiplicador} pts)`,
+                descripcion: `${detalleBase} · Nivel ${nivelActual.nombre} ($1.000 = ${multiplicadorFinal} pts)${etiquetaX2}`,
             });
 
             setCompraDni('');
@@ -806,14 +831,13 @@ export default function App() {
             setClienteCompraSeleccionado(null);
             await cargarDatos();
             mostrarAviso(
-                `Sumados +${puntosGanados} pts a ${cliente.nombre} (Nivel ${nivelActual.nombre}: $1.000 = ${multiplicador} pts).`
+                `Sumados +${puntosGanados} pts a ${cliente.nombre} (Nivel ${nivelActual.nombre}: $1.000 = ${multiplicadorFinal} pts${etiquetaX2}).`
             );
         } catch (err) {
             mostrarAviso('Error al registrar la compra en Supabase.', 'error');
         }
     };
 
-    // -------------------- ADMIN: BONO DE CUMPLEAÑOS SEGÚN NIVEL (30 / 50 / 80 PTS) --------------------
     const regalarBonoCumple = async (cliente) => {
         const nivelCliente = obtenerNivel(Number(cliente.puntos || 0), config.puntos_por_mil);
         const bono = nivelCliente.bonoCumple;
@@ -841,7 +865,6 @@ export default function App() {
         }
     };
 
-    // -------------------- ADMIN: AJUSTE MANUAL DE PUNTOS --------------------
     const iniciarAjustePuntos = (cliente) => {
         setClienteEditandoId(null);
         setClienteAjusteId(cliente.id);
@@ -1010,7 +1033,6 @@ export default function App() {
         }
     };
 
-    // Subir foto/logo del título desde archivo local
     const manejarArchivoLogo = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -1033,6 +1055,7 @@ export default function App() {
             instagram: cfgInstagram.trim().replace('@', ''),
             puntos_por_mil: Math.max(1, Number(cfgPuntosPorMil || 10)),
             logo_url: cfgLogoUrl.trim() || null,
+            puntos_dobles: Boolean(cfgPuntosDobles),
         };
 
         try {
@@ -1047,13 +1070,12 @@ export default function App() {
             mostrarAviso('Configuración guardada.');
         } catch (err) {
             mostrarAviso(
-                'No se pudo guardar. Revisá que la columna logo_url exista en la tabla configuracion de Supabase.',
+                'No se pudo guardar. Revisá que las columnas logo_url y puntos_dobles existan en configuracion.',
                 'error'
             );
         }
     };
 
-    // Nivel del cliente que se está cargando en Admin (según sus PUNTOS ACTUALES)
     const nivelCompraPreview = useMemo(() => {
         if (clienteCompraSeleccionado) {
             return obtenerNivel(Number(clienteCompraSeleccionado.puntos || 0), config.puntos_por_mil);
@@ -1238,6 +1260,19 @@ export default function App() {
                 ) : modo === 'cliente' ? (
                     /* ======================= VISTA CLIENTE ======================= */
                     <div className="space-y-8">
+                        {/* Banner activo cuando hay Días de Puntos Dobles */}
+                        {config.puntos_dobles && (
+                            <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-[#E64A00] via-[#FF6B00] to-[#E64A00] px-4 py-3 text-center text-white shadow-md">
+                                <Zap className="h-5 w-5 shrink-0 fill-amber-200 text-amber-200" />
+                                <p className="text-sm font-black tracking-wide">
+                                    ¡HOY PUNTOS DOBLES (x2)!
+                                </p>
+                                <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-bold">
+                                    Todas tus compras suman el doble
+                                </span>
+                            </div>
+                        )}
+
                         {/* Banner: Cómo funciona (en 3 pasos) + Niveles */}
                         <section className="rounded-3xl border border-[#E64A00]/10 bg-white p-5 shadow-sm">
                             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -1246,13 +1281,13 @@ export default function App() {
                                 </h2>
                                 <div className="flex flex-wrap gap-1.5 text-[10px] font-black">
                                     <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-orange-900">
-                                        Bronce: $1.000 = {config.puntos_por_mil} pts
+                                        Bronce: $1.000 = {config.puntos_por_mil * factorPuntos} pts
                                     </span>
                                     <span className="rounded-full bg-[#C2CEFF]/70 px-2.5 py-0.5 text-[#2A1D17]">
-                                        Plata: $1.000 = 15 pts
+                                        Plata: $1.000 = {15 * factorPuntos} pts
                                     </span>
                                     <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-amber-950">
-                                        Oro: $1.000 = 20 pts
+                                        Oro: $1.000 = {20 * factorPuntos} pts
                                     </span>
                                 </div>
                             </div>
@@ -1392,13 +1427,11 @@ export default function App() {
                                 <div
                                     className={`relative overflow-hidden rounded-3xl bg-gradient-to-br ${nivelClienteActual.cardGradient} p-6 text-white shadow-xl`}
                                 >
-                                    {/* Decoración suave */}
                                     <div className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-[#C2CEFF]/20 blur-2xl" />
                                     <div className="pointer-events-none absolute -bottom-12 -left-8 h-36 w-36 rounded-full bg-[#FDF1DC]/15 blur-2xl" />
 
                                     <div className="relative flex flex-wrap items-start justify-between gap-4">
                                         <div className="flex items-center gap-4">
-                                            {/* Foto de perfil: silueta de gato */}
                                             <div
                                                 className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 ${nivelClienteActual.avatarBorder} bg-[#C2CEFF] text-[#2A1D17] shadow-md`}
                                             >
@@ -1415,12 +1448,20 @@ export default function App() {
                                                         <Award className="h-3 w-3" />
                                                         Nivel {nivelClienteActual.nombre}
                                                     </span>
+                                                    {config.puntos_dobles && (
+                                                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-300 px-2 py-0.5 text-[10px] font-black text-[#2A1D17]">
+                                                            <Zap className="h-3 w-3" />
+                                                            x2
+                                                        </span>
+                                                    )}
                                                 </div>
                                                 <h1 className="mt-1 text-2xl font-black tracking-tight text-white">
                                                     {clienteActual.nombre}
                                                 </h1>
                                                 <p className="text-xs font-semibold tracking-wider text-[#C2CEFF]">
-                                                    DNI {clienteActual.dni} · $1.000 = {nivelClienteActual.puntosPorMil} pts · Cumple: +{nivelClienteActual.bonoCumple} pts
+                                                    DNI {clienteActual.dni} · $1.000 ={' '}
+                                                    {nivelClienteActual.puntosPorMil * factorPuntos} pts · Cumple: +
+                                                    {nivelClienteActual.bonoCumple} pts
                                                 </p>
                                             </div>
                                         </div>
@@ -1460,7 +1501,6 @@ export default function App() {
                                         </div>
                                     </div>
 
-                                    {/* Mini barra de progreso hacia el próximo nivel */}
                                     <div className="relative mt-4 rounded-2xl bg-black/20 p-3">
                                         <div className="flex items-center justify-between text-[11px] font-bold text-[#FDF1DC]">
                                             <span>
@@ -1471,7 +1511,7 @@ export default function App() {
                                             <span>
                                                 {nivelClienteActual.siguiente
                                                     ? `Te faltan ${nivelClienteActual.faltan} pts`
-                                                    : '$1.000 = 20 pts'}
+                                                    : `$1.000 = ${20 * factorPuntos} pts`}
                                             </span>
                                         </div>
                                         <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/20">
@@ -1514,7 +1554,7 @@ export default function App() {
                             </div>
                         )}
 
-                        {/* Catálogo de premios dividido por nivel (bloqueados/grisados si el nivel es mayor) */}
+                        {/* Catálogo de premios dividido por nivel */}
                         <section className="space-y-6">
                             <div className="flex flex-wrap items-center justify-between gap-2">
                                 <h2 className="flex items-center gap-2 text-lg font-black">
@@ -1540,9 +1580,7 @@ export default function App() {
                                         <div key={grupo.key} className="space-y-3">
                                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#2A1D17]/10 pb-1.5">
                                                 <div className="flex items-center gap-2">
-                                                    <h3 className="text-sm font-black text-[#2A1D17]">
-                                                        {grupo.titulo}
-                                                    </h3>
+                                                    <h3 className="text-sm font-black text-[#2A1D17]">{grupo.titulo}</h3>
                                                     <span className="text-xs font-semibold text-[#2A1D17]/55">
                                                         ({grupo.rango})
                                                     </span>
@@ -1740,7 +1778,6 @@ export default function App() {
                                     )}
                                 </div>
 
-                                {/* Cartel: Próximo cumpleaños con bono dinámico según nivel */}
                                 <div className="rounded-2xl border border-[#E64A00]/10 bg-white p-4 shadow-sm">
                                     <div className="flex items-center justify-between text-xs font-bold uppercase text-[#2A1D17]/60">
                                         <span>Próximo cumple</span>
@@ -1796,8 +1833,8 @@ export default function App() {
                                 </div>
                             </div>
 
-                            {/* Tabs Admin */}
-                            <div className="flex flex-wrap gap-2">
+                            {/* Tabs Admin + Switch rápido de Puntos Dobles */}
+                            <div className="flex flex-wrap items-center gap-2">
                                 {[
                                     { id: 'compra', label: 'Cargar compra', icon: ShoppingBag },
                                     { id: 'catalogo', label: 'Catálogo', icon: Gift },
@@ -1819,12 +1856,28 @@ export default function App() {
                                         </button>
                                     );
                                 })}
+
+                                <button
+                                    type="button"
+                                    onClick={alternarPuntosDobles}
+                                    className={`ml-auto flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-black transition ${config.puntos_dobles
+                                            ? 'border-[#E64A00] bg-amber-300 text-[#2A1D17] shadow-sm'
+                                            : 'border-[#2A1D17]/15 bg-white text-[#2A1D17]/70 hover:bg-amber-50'
+                                        }`}
+                                >
+                                    <Zap
+                                        className={`h-3.5 w-3.5 ${config.puntos_dobles ? 'fill-[#E64A00] text-[#E64A00]' : ''
+                                            }`}
+                                    />
+                                    {config.puntos_dobles ? 'Puntos x2: ON' : 'Puntos x2: OFF'}
+                                </button>
+
                                 <button
                                     onClick={() => setAdminAutenticado(false)}
-                                    className="ml-auto flex items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-bold text-[#2A1D17]/70"
+                                    className="flex items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-bold text-[#2A1D17]/70"
                                 >
                                     <LogOut className="h-3.5 w-3.5" />
-                                    Cerrar sesión
+                                    Salir
                                 </button>
                             </div>
 
@@ -1841,8 +1894,15 @@ export default function App() {
                                                 <p className="text-xs text-[#2A1D17]/65">
                                                     Aplica automático:{' '}
                                                     <strong>
-                                                        Nivel {nivelCompraPreview.nombre} ($1.000 = {nivelCompraPreview.puntosPorMil} pts)
+                                                        Nivel {nivelCompraPreview.nombre} ($1.000 ={' '}
+                                                        {nivelCompraPreview.puntosPorMil * factorPuntos} pts)
                                                     </strong>
+                                                    {config.puntos_dobles && (
+                                                        <span className="ml-1.5 inline-flex items-center gap-0.5 rounded-full bg-amber-200 px-2 py-0.5 text-[10px] font-black text-amber-950">
+                                                            <Zap className="h-2.5 w-2.5" />
+                                                            x2 ACTIVO
+                                                        </span>
+                                                    )}
                                                 </p>
                                             </div>
                                             {clienteCompraSeleccionado && (
@@ -1939,7 +1999,7 @@ export default function App() {
                                                 type="text"
                                                 value={compraNota}
                                                 onChange={(e) => setCompraNota(e.target.value)}
-                                                placeholder="Ej: Remera oversize"
+                                                placeholder="Ej: Llaveros personalizados"
                                                 className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                                             />
                                         </div>
@@ -1947,7 +2007,7 @@ export default function App() {
                                             type="submit"
                                             className="w-full rounded-xl bg-[#E64A00] py-3 text-sm font-black text-white hover:bg-[#c84000]"
                                         >
-                                            Sumar puntos
+                                            {config.puntos_dobles ? 'Sumar puntos DOBLES (x2)' : 'Sumar puntos'}
                                         </button>
                                     </form>
 
@@ -1968,7 +2028,6 @@ export default function App() {
                                             </button>
                                         </div>
 
-                                        {/* Buscador de clientes en tiempo real */}
                                         <div className="relative mb-3">
                                             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#2A1D17]/40" />
                                             <input
@@ -2189,7 +2248,7 @@ export default function App() {
                                 </div>
                             )}
 
-                            {/* Tab: Catálogo (agregar y editar con selector de Nivel) */}
+                            {/* Tab: Catálogo */}
                             {tabAdmin === 'catalogo' && (
                                 <div className="space-y-6">
                                     <form
@@ -2476,6 +2535,28 @@ export default function App() {
                                     className="max-w-lg space-y-4 rounded-3xl bg-white p-6 shadow-sm"
                                 >
                                     <h2 className="text-lg font-black">Configuración de Catlab</h2>
+
+                                    <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#E64A00]/20 bg-amber-50/70 p-4">
+                                        <div>
+                                            <p className="flex items-center gap-1.5 text-sm font-black text-[#2A1D17]">
+                                                <Zap className="h-4 w-4 text-[#E64A00]" />
+                                                Días de Puntos Dobles (x2)
+                                            </p>
+                                            <p className="text-[11px] text-[#2A1D17]/70">
+                                                Duplica los puntos de todas las compras y muestra un banner en la app.
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={() => setCfgPuntosDobles((v) => !v)}
+                                            className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-black transition ${cfgPuntosDobles
+                                                    ? 'bg-[#E64A00] text-white'
+                                                    : 'bg-[#2A1D17]/10 text-[#2A1D17]/70'
+                                                }`}
+                                        >
+                                            {cfgPuntosDobles ? 'ACTIVO' : 'INACTIVO'}
+                                        </button>
+                                    </div>
 
                                     <div className="space-y-2 rounded-2xl border border-[#E64A00]/15 bg-[#FDF1DC]/40 p-4">
                                         <label className="block text-xs font-bold uppercase text-[#2A1D17]/70">
