@@ -164,7 +164,7 @@ const Confeti = ({ activo }) => {
   if (!activo) return null;
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-50 overflow-hidden" aria-hidden="true">
+    <div className="pointer-events-none fixed inset-0 z-[60] overflow-hidden" aria-hidden="true">
       <style>{`
         @keyframes catlab-confeti-fall {
           0% {
@@ -208,6 +208,9 @@ export default function App() {
   const [cargando, setCargando] = useState(true);
   const [aviso, setAviso] = useState(null); // { tipo: 'ok' | 'error', texto: string }
   const [mostrarConfeti, setMostrarConfeti] = useState(false);
+
+  // Modal de felicitación por canje (evita redirección automática y deja ver el confeti)
+  const [canjeExitoso, setCanjeExitoso] = useState(null); // { titulo, codigo, costo, waUrl }
 
   // Datos desde Supabase
   const [config, setConfig] = useState(CONFIG_INICIAL);
@@ -643,16 +646,17 @@ export default function App() {
       setClienteActual(actualizado);
       await cargarDatos();
 
+      // Lanzamos confeti y mostramos el aviso con el botón hacia WhatsApp (sin redirección automática)
+      const waUrl = linkWhatsapp(
+        `¡Hola Catlab! Soy ${clienteActual.nombre} (DNI ${clienteActual.dni}) y canjeé "${recompensa.titulo}" por ${costo} pts. Mi código de seguridad es: ${codigoCanje}`
+      );
       lanzarConfeti();
-      mostrarAviso(`¡Canje solicitado! Tu código es #${codigoCanje}. Te abrimos WhatsApp.`);
-      setTimeout(() => {
-        window.open(
-          linkWhatsapp(
-            `¡Hola Catlab! Soy ${clienteActual.nombre} (DNI ${clienteActual.dni}) y canjeé "${recompensa.titulo}" por ${costo} pts. Mi código de seguridad es: ${codigoCanje}`
-          ),
-          '_blank'
-        );
-      }, 900);
+      setCanjeExitoso({
+        titulo: recompensa.titulo,
+        codigo: codigoCanje,
+        costo,
+        waUrl,
+      });
     } catch (err) {
       mostrarAviso('No se pudo completar el canje. Intentá de nuevo.', 'error');
     }
@@ -781,7 +785,7 @@ export default function App() {
         tipo: 'compra',
         monto: montoNum,
         puntos: puntosGanados,
-        descripcion: `${detalleBase} · Nivel ${nivelActual.nombre} (${multiplicador} pts/$1.000)`,
+        descripcion: `${detalleBase} · Nivel ${nivelActual.nombre} ($1.000 = ${multiplicador} pts)`,
       });
 
       setCompraDni('');
@@ -793,7 +797,7 @@ export default function App() {
       setClienteCompraSeleccionado(null);
       await cargarDatos();
       mostrarAviso(
-        `Sumados +${puntosGanados} pts a ${cliente.nombre} (Nivel ${nivelActual.nombre}: ${multiplicador} pts/$1.000).`
+        `Sumados +${puntosGanados} pts a ${cliente.nombre} (Nivel ${nivelActual.nombre}: $1.000 = ${multiplicador} pts).`
       );
     } catch (err) {
       mostrarAviso('Error al registrar la compra en Supabase.', 'error');
@@ -1056,6 +1060,64 @@ export default function App() {
     <div className="min-h-screen bg-[#FDF1DC] text-[#2A1D17] font-sans">
       <Confeti activo={mostrarConfeti} />
 
+      {/* Modal de Felicitación al Canjear */}
+      {canjeExitoso && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#2A1D17]/55 p-4 backdrop-blur-sm">
+          <div className="relative w-full max-w-sm rounded-3xl border border-[#E64A00]/20 bg-white p-7 text-center shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setCanjeExitoso(null)}
+              aria-label="Cerrar"
+              className="absolute right-4 top-4 rounded-full p-1 text-[#2A1D17]/45 transition hover:bg-[#FDF1DC] hover:text-[#2A1D17]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[#C2CEFF] text-[#E64A00] shadow-sm">
+              <Gift className="h-8 w-8" />
+            </div>
+
+            <h3 className="text-2xl font-black text-[#2A1D17]">¡Felicitaciones!</h3>
+            <p className="mt-2 text-sm text-[#2A1D17]/80">
+              Canjeaste <strong>{canjeExitoso.titulo}</strong> por{' '}
+              <strong>{canjeExitoso.costo} pts</strong> con el código:
+            </p>
+
+            <div className="my-4 rounded-2xl border-2 border-dashed border-[#E64A00]/40 bg-[#FDF1DC]/70 py-3">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#2A1D17]/60">
+                Código de seguridad
+              </p>
+              <p className="mt-0.5 text-3xl font-black tracking-widest text-[#E64A00]">
+                {canjeExitoso.codigo}
+              </p>
+            </div>
+
+            <p className="mb-5 text-xs text-[#2A1D17]/65">
+              Tocá el botón para enviarnos tu código por WhatsApp y coordinar tu premio.
+            </p>
+
+            <div className="flex flex-col gap-2">
+              <a
+                href={canjeExitoso.waUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-3 text-sm font-black text-white shadow-sm transition hover:bg-emerald-700"
+              >
+                <MessageCircle className="h-4 w-4" />
+                Enviar por WhatsApp
+              </a>
+              <button
+                type="button"
+                onClick={() => setCanjeExitoso(null)}
+                className="w-full rounded-xl border border-[#2A1D17]/15 py-2.5 text-xs font-bold text-[#2A1D17]/75 transition hover:bg-[#FDF1DC]"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Header */}
       <header className="sticky top-0 z-20 border-b border-[#E64A00]/15 bg-[#FDF1DC]/95 backdrop-blur">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
@@ -1172,14 +1234,14 @@ export default function App() {
                   ¿Cómo funciona Catlab Club?
                 </h2>
                 <div className="flex flex-wrap gap-1.5 text-[10px] font-black">
-                  <span className="rounded-full bg-orange-100 px-2 py-0.5 text-orange-900">
-                    Bronce: {config.puntos_por_mil} pts/$1.000
+                  <span className="rounded-full bg-orange-100 px-2.5 py-0.5 text-orange-900">
+                    Bronce: $1.000 = {config.puntos_por_mil} pts
                   </span>
-                  <span className="rounded-full bg-[#C2CEFF]/70 px-2 py-0.5 text-[#2A1D17]">
-                    Plata: 15 pts/$1.000
+                  <span className="rounded-full bg-[#C2CEFF]/70 px-2.5 py-0.5 text-[#2A1D17]">
+                    Plata: $1.000 = 15 pts
                   </span>
-                  <span className="rounded-full bg-amber-200 px-2 py-0.5 text-amber-950">
-                    Oro: 20 pts/$1.000
+                  <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-amber-950">
+                    Oro: $1.000 = 20 pts
                   </span>
                 </div>
               </div>
@@ -1347,7 +1409,7 @@ export default function App() {
                           {clienteActual.nombre}
                         </h1>
                         <p className="text-xs font-semibold tracking-wider text-[#C2CEFF]">
-                          DNI {clienteActual.dni} · Sumás {nivelClienteActual.puntosPorMil} pts cada $1.000
+                          DNI {clienteActual.dni} · $1.000 = {nivelClienteActual.puntosPorMil} pts
                         </p>
                       </div>
                     </div>
@@ -1398,7 +1460,7 @@ export default function App() {
                       <span>
                         {nivelClienteActual.siguiente
                           ? `Te faltan ${nivelClienteActual.faltan} pts`
-                          : '20 pts cada $1.000'}
+                          : '$1.000 = 20 pts'}
                       </span>
                     </div>
                     <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white/20">
@@ -1766,7 +1828,7 @@ export default function App() {
                       <p className="text-xs text-[#2A1D17]/65">
                         Aplica automático:{' '}
                         <strong>
-                          Nivel {nivelCompraPreview.nombre} ({nivelCompraPreview.puntosPorMil} pts/$1.000)
+                          Nivel {nivelCompraPreview.nombre} ($1.000 = {nivelCompraPreview.puntosPorMil} pts)
                         </strong>
                       </p>
                     </div>
@@ -2487,8 +2549,8 @@ export default function App() {
                     className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                   />
                   <p className="mt-1 text-[11px] text-[#2A1D17]/60">
-                    Plata suma automáticamente <strong>15 pts/$1.000</strong> y Oro{' '}
-                    <strong>20 pts/$1.000</strong>.
+                    Plata suma automáticamente <strong>$1.000 = 15 pts</strong> y Oro{' '}
+                    <strong>$1.000 = 20 pts</strong>.
                   </p>
                 </div>
                 <button
