@@ -255,14 +255,16 @@ export default function App() {
   // Form Admin: cargar compra
   const [compraDni, setCompraDni] = useState('');
   const [compraNombre, setCompraNombre] = useState('');
+  const [compraApodo, setCompraApodo] = useState('');
   const [compraTelefono, setCompraTelefono] = useState('');
   const [compraCumple, setCompraCumple] = useState('');
   const [compraMonto, setCompraMonto] = useState('');
   const [compraNota, setCompraNota] = useState('');
   const [clienteCompraSeleccionado, setClienteCompraSeleccionado] = useState(null);
 
-  // Edición rápida de teléfono y cumple de cliente en Admin
+  // Edición rápida de apodo, teléfono y cumple de cliente en Admin
   const [clienteEditandoId, setClienteEditandoId] = useState(null);
+  const [apodoEditando, setApodoEditando] = useState('');
   const [telefonoEditando, setTelefonoEditando] = useState('');
   const [cumpleEditando, setCumpleEditando] = useState('');
 
@@ -486,13 +488,15 @@ export default function App() {
     return obtenerNivel(Number(resumenAdmin.proximoCumple.puntos || 0), config.puntos_por_mil);
   }, [resumenAdmin.proximoCumple, config.puntos_por_mil]);
 
+  // Busca por nombre, DNI o apodo (solo en admin)
   const clientesFiltrados = useMemo(() => {
     const q = busquedaCliente.trim().toLowerCase();
     if (!q) return clientes;
     return clientes.filter(
       (c) =>
         String(c.nombre || '').toLowerCase().includes(q) ||
-        String(c.dni || '').toLowerCase().includes(q)
+        String(c.dni || '').toLowerCase().includes(q) ||
+        String(c.apodo || '').toLowerCase().includes(q)
     );
   }, [clientes, busquedaCliente]);
 
@@ -526,11 +530,12 @@ export default function App() {
       return;
     }
 
-    const encabezados = ['Nombre', 'DNI', 'Telefono', 'Cumpleanos', 'PuntosActuales', 'Nivel'];
+    const encabezados = ['Nombre', 'Apodo', 'DNI', 'Telefono', 'Cumpleanos', 'PuntosActuales', 'Nivel'];
     const filas = clientes.map((c) => {
       const nivel = obtenerNivel(Number(c.puntos || 0), config.puntos_por_mil);
       return [
         `"${String(c.nombre || '').replace(/"/g, '""')}"`,
+        `"${String(c.apodo || '').replace(/"/g, '""')}"`,
         `"${String(c.dni || '')}"`,
         `"${String(c.telefono || '')}"`,
         `"${String(c.cumpleanos || '')}"`,
@@ -798,16 +803,20 @@ export default function App() {
     setClienteCompraSeleccionado(cliente);
     setCompraDni(limpiarDNI(cliente.dni || ''));
     setCompraNombre(cliente.nombre || '');
+    setCompraApodo(cliente.apodo || '');
     setCompraTelefono(cliente.telefono || '');
     setCompraCumple(cliente.cumpleanos || '');
     window.scrollTo({ top: 0, behavior: 'smooth' });
-    mostrarAviso(`Cliente seleccionado: ${cliente.nombre}`);
+    mostrarAviso(
+      `Cliente seleccionado: ${cliente.nombre}${cliente.apodo ? ` (${cliente.apodo})` : ''}`
+    );
   };
 
   const limpiarSeleccionCompra = () => {
     setClienteCompraSeleccionado(null);
     setCompraDni('');
     setCompraNombre('');
+    setCompraApodo('');
     setCompraTelefono('');
     setCompraCumple('');
   };
@@ -817,6 +826,7 @@ export default function App() {
     const dniLimpio = limpiarDNI(compraDni);
     const montoNum = Number(compraMonto);
     const telLimpio = limpiarTelefono(compraTelefono);
+    const apodoLimpio = compraApodo.trim();
 
     if (!esDNIValido(dniLimpio)) {
       mostrarAviso('Ingresá un DNI válido de 7 u 8 dígitos (sin puntos).', 'error');
@@ -847,6 +857,7 @@ export default function App() {
           .insert({
             dni: dniLimpio,
             nombre: nombreFinal,
+            apodo: apodoLimpio || null,
             telefono: telLimpio || null,
             cumpleanos: compraCumple || null,
             puntos: puntosGanados,
@@ -859,6 +870,7 @@ export default function App() {
         const datosActualizar = {
           puntos: Number(cliente.puntos || 0) + puntosGanados,
         };
+        if (apodoLimpio) datosActualizar.apodo = apodoLimpio;
         if (telLimpio) datosActualizar.telefono = telLimpio;
         if (compraCumple) datosActualizar.cumpleanos = compraCumple;
 
@@ -884,6 +896,7 @@ export default function App() {
 
       setCompraDni('');
       setCompraNombre('');
+      setCompraApodo('');
       setCompraTelefono('');
       setCompraCumple('');
       setCompraMonto('');
@@ -894,7 +907,10 @@ export default function App() {
         `Sumados +${puntosGanados} pts a ${cliente.nombre} (Nivel ${nivelActual.nombre}: $1.000 = ${multiplicadorFinal} pts${etiquetaX2}).`
       );
     } catch (err) {
-      mostrarAviso('Error al registrar la compra en Supabase.', 'error');
+      mostrarAviso(
+        'Error al registrar la compra. Revisá haber creado la columna apodo en Supabase.',
+        'error'
+      );
     }
   };
 
@@ -980,22 +996,26 @@ export default function App() {
   const iniciarEdicionDatosCliente = (cliente) => {
     setClienteAjusteId(null);
     setClienteEditandoId(cliente.id);
+    setApodoEditando(cliente.apodo || '');
     setTelefonoEditando(cliente.telefono || '');
     setCumpleEditando(cliente.cumpleanos || '');
   };
 
   const cancelarEdicionDatosCliente = () => {
     setClienteEditandoId(null);
+    setApodoEditando('');
     setTelefonoEditando('');
     setCumpleEditando('');
   };
 
   const guardarDatosCliente = async (clienteId) => {
     const telLimpio = limpiarTelefono(telefonoEditando);
+    const apodoLimpio = apodoEditando.trim();
     try {
       const { error } = await supabase
         .from('clientes')
         .update({
+          apodo: apodoLimpio || null,
           telefono: telLimpio || null,
           cumpleanos: cumpleEditando || null,
         })
@@ -1006,7 +1026,10 @@ export default function App() {
       await cargarDatos();
       mostrarAviso('Datos del cliente actualizados.');
     } catch (err) {
-      mostrarAviso('No se pudieron actualizar los datos del cliente.', 'error');
+      mostrarAviso(
+        'No se pudieron actualizar. Revisá haber creado la columna apodo en Supabase.',
+        'error'
+      );
     }
   };
 
@@ -1896,7 +1919,7 @@ export default function App() {
                     {resumenAdmin.topClientes.map((tc, idx) => (
                       <li key={tc.id} className="flex items-center justify-between gap-2">
                         <span className="truncate">
-                          {idx + 1}. {tc.nombre}
+                          {idx + 1}. {tc.apodo ? `${tc.nombre} (${tc.apodo})` : tc.nombre}
                         </span>
                         <span className="font-black text-[#E64A00]">{tc.puntos || 0}</span>
                       </li>
@@ -1922,6 +1945,11 @@ export default function App() {
                         {nivelProximoCumple.nombre}
                       </span>
                     </div>
+                    {resumenAdmin.proximoCumple.apodo && (
+                      <p className="truncate text-[10px] font-bold text-violet-700">
+                        {resumenAdmin.proximoCumple.apodo}
+                      </p>
+                    )}
                     <p className="text-xs font-semibold text-[#E64A00]">
                       {resumenAdmin.proximoCumple.diasFaltantes === 0
                         ? `¡Es hoy! (${resumenAdmin.proximoCumple.fechaCorta})`
@@ -2048,8 +2076,13 @@ export default function App() {
 
                   {clienteCompraSeleccionado && (
                     <div className="rounded-xl bg-[#C2CEFF]/35 px-3 py-2 text-xs font-semibold text-[#2A1D17]">
-                      Cargando compra para: <strong>{clienteCompraSeleccionado.nombre}</strong> (DNI{' '}
-                      {clienteCompraSeleccionado.dni})
+                      Cargando compra para: <strong>{clienteCompraSeleccionado.nombre}</strong>
+                      {clienteCompraSeleccionado.apodo && (
+                        <span className="ml-1.5 rounded-md bg-violet-100 px-1.5 py-0.5 text-[10px] font-black text-violet-800">
+                          {clienteCompraSeleccionado.apodo}
+                        </span>
+                      )}{' '}
+                      (DNI {clienteCompraSeleccionado.dni})
                     </div>
                   )}
 
@@ -2070,17 +2103,31 @@ export default function App() {
                       required
                     />
                   </div>
-                  <div>
-                    <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
-                      Nombre (si es cliente nuevo)
-                    </label>
-                    <input
-                      type="text"
-                      value={compraNombre}
-                      onChange={(e) => setCompraNombre(e.target.value)}
-                      placeholder="Ej: Juan Perez"
-                      className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
-                    />
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase text-[#2A1D17]/70">
+                        Nombre (si es nuevo)
+                      </label>
+                      <input
+                        type="text"
+                        value={compraNombre}
+                        onChange={(e) => setCompraNombre(e.target.value)}
+                        placeholder="Ej: Juan Perez"
+                        className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-xs font-bold uppercase text-violet-700">
+                        Apodo (solo admin)
+                      </label>
+                      <input
+                        type="text"
+                        value={compraApodo}
+                        onChange={(e) => setCompraApodo(e.target.value)}
+                        placeholder="Ej: El de los llaveros"
+                        className="w-full rounded-xl border border-violet-200 bg-violet-50/40 px-3 py-2.5 text-sm outline-none focus:border-violet-500 focus:bg-white"
+                      />
+                    </div>
                   </div>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div>
@@ -2164,7 +2211,7 @@ export default function App() {
                       type="text"
                       value={busquedaCliente}
                       onChange={(e) => setBusquedaCliente(e.target.value)}
-                      placeholder="Buscar por nombre o DNI..."
+                      placeholder="Buscar por nombre, apodo o DNI..."
                       className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 py-2 pl-9 pr-8 text-xs font-medium outline-none focus:border-[#E64A00] focus:bg-white"
                     />
                     {busquedaCliente && (
@@ -2179,7 +2226,7 @@ export default function App() {
                   </div>
 
                   <p className="mb-3 text-[11px] text-[#2A1D17]/60">
-                    Usá los íconos para regalar el bono de cumple según nivel (+30/+50/+80 pts), ajustar puntos, ver canjes o editar datos.
+                    Usá el ícono del lápiz para cargar o editar el <strong>apodo privado</strong>, teléfono o cumpleaños de cada cliente.
                   </p>
 
                   <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
@@ -2224,6 +2271,14 @@ export default function App() {
                                   >
                                     {nivelCli.nombre}
                                   </span>
+                                  {c.apodo && (
+                                    <span
+                                      title="Apodo privado (solo visible en Admin)"
+                                      className="rounded-full bg-violet-100 px-2 py-0.2 text-[10px] font-black text-violet-800 border border-violet-200"
+                                    >
+                                      {c.apodo}
+                                    </span>
+                                  )}
                                 </div>
                                 <p className="text-xs text-[#2A1D17]/65">DNI: {c.dni || '—'}</p>
                                 {!editandoDatos && (
@@ -2279,7 +2334,7 @@ export default function App() {
                                     <button
                                       type="button"
                                       onClick={() => iniciarEdicionDatosCliente(c)}
-                                      title="Editar teléfono y cumpleaños"
+                                      title="Editar apodo, teléfono y cumpleaños"
                                       className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
                                     >
                                       <Pencil className="h-3.5 w-3.5" />
@@ -2291,6 +2346,13 @@ export default function App() {
 
                             {editandoDatos && (
                               <div className="mt-2 space-y-2 rounded-xl border border-[#E64A00]/20 bg-white p-2.5">
+                                <input
+                                  type="text"
+                                  value={apodoEditando}
+                                  onChange={(e) => setApodoEditando(e.target.value)}
+                                  placeholder="Apodo interno (solo visible en admin)"
+                                  className="w-full rounded-lg border border-violet-200 bg-violet-50/40 px-2.5 py-1.5 text-xs outline-none focus:border-violet-500 focus:bg-white"
+                                />
                                 <div className="grid gap-2 sm:grid-cols-2">
                                   <input
                                     type="tel"
@@ -2549,7 +2611,8 @@ export default function App() {
                         const cant = canjes.filter((x) => String(x.cliente_id) === String(c.id)).length;
                         return (
                           <option key={c.id} value={String(c.id)}>
-                            {c.nombre} · DNI {c.dni || '—'} ({cant})
+                            {c.nombre}
+                            {c.apodo ? ` (${c.apodo})` : ''} · DNI {c.dni || '—'} ({cant})
                           </option>
                         );
                       })}
@@ -2571,7 +2634,12 @@ export default function App() {
                     <div>
                       <span className="font-black text-[#2A1D17]">
                         {clienteSeleccionadoCanjes.nombre}
-                      </span>{' '}
+                      </span>
+                      {clienteSeleccionadoCanjes.apodo && (
+                        <span className="ml-1.5 rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-violet-800">
+                          {clienteSeleccionadoCanjes.apodo}
+                        </span>
+                      )}{' '}
                       <span className="text-[#2A1D17]/70">
                         · DNI {clienteSeleccionadoCanjes.dni || '—'}
                       </span>
@@ -2607,8 +2675,15 @@ export default function App() {
                           className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FDF1DC]/50 px-4 py-3 text-sm"
                         >
                           <div>
-                            <p className="font-bold">
-                              {c.cliente_nombre} — {c.recompensa_titulo}
+                            <p className="flex flex-wrap items-center gap-1.5 font-bold">
+                              <span>
+                                {c.cliente_nombre} — {c.recompensa_titulo}
+                              </span>
+                              {clienteDelCanje?.apodo && (
+                                <span className="rounded-full bg-violet-100 px-2 py-0.5 text-[10px] font-black text-violet-800 border border-violet-200">
+                                  {clienteDelCanje.apodo}
+                                </span>
+                              )}
                             </p>
                             <p className="text-xs text-[#2A1D17]/65">
                               {c.puntos_usados} pts · Estado: <strong>{c.estado}</strong>
