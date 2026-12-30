@@ -43,6 +43,12 @@ const formatearPesos = (monto) =>
     maximumFractionDigits: 0,
   }).format(Number(monto || 0));
 
+// Fuerza la primera letra de cada palabra en mayúscula y el resto en minúscula
+const capitalizarPalabras = (valor = '') =>
+  String(valor)
+    .toLowerCase()
+    .replace(/(^|\s)(\S)/g, (match, espacio, letra) => `${espacio}${letra.toUpperCase()}`);
+
 // Niveles según puntos ACTUALES del cliente
 const obtenerNivel = (puntosActuales = 0, puntosBaseBronce = 10) => {
   const total = Number(puntosActuales || 0);
@@ -262,8 +268,9 @@ export default function App() {
   const [compraNota, setCompraNota] = useState('');
   const [clienteCompraSeleccionado, setClienteCompraSeleccionado] = useState(null);
 
-  // Edición rápida de apodo, teléfono y cumple de cliente en Admin
+  // Edición rápida de nombre, apodo, teléfono y cumple de cliente en Admin
   const [clienteEditandoId, setClienteEditandoId] = useState(null);
+  const [nombreEditando, setNombreEditando] = useState('');
   const [apodoEditando, setApodoEditando] = useState('');
   const [telefonoEditando, setTelefonoEditando] = useState('');
   const [cumpleEditando, setCumpleEditando] = useState('');
@@ -626,7 +633,7 @@ export default function App() {
   const manejarRegistroCliente = async (e) => {
     e.preventDefault();
     const dniLimpio = limpiarDNI(dniLogin);
-    const nombreLimpio = nombreRegistro.trim();
+    const nombreLimpio = capitalizarPalabras(nombreRegistro.trim());
     const telLimpio = limpiarTelefono(telefonoRegistro);
 
     if (!esDNIValido(dniLimpio)) {
@@ -851,7 +858,7 @@ export default function App() {
       const puntosGanados = Math.max(1, Math.floor((montoNum / 1000) * multiplicadorFinal));
 
       if (!cliente) {
-        const nombreFinal = compraNombre.trim() || `Cliente ${dniLimpio}`;
+        const nombreFinal = capitalizarPalabras(compraNombre.trim()) || `Cliente ${dniLimpio}`;
         const { data: creado, error: errCre } = await supabase
           .from('clientes')
           .insert({
@@ -870,6 +877,7 @@ export default function App() {
         const datosActualizar = {
           puntos: Number(cliente.puntos || 0) + puntosGanados,
         };
+        if (compraNombre.trim()) datosActualizar.nombre = capitalizarPalabras(compraNombre.trim());
         if (apodoLimpio) datosActualizar.apodo = apodoLimpio;
         if (telLimpio) datosActualizar.telefono = telLimpio;
         if (compraCumple) datosActualizar.cumpleanos = compraCumple;
@@ -996,6 +1004,7 @@ export default function App() {
   const iniciarEdicionDatosCliente = (cliente) => {
     setClienteAjusteId(null);
     setClienteEditandoId(cliente.id);
+    setNombreEditando(cliente.nombre || '');
     setApodoEditando(cliente.apodo || '');
     setTelefonoEditando(cliente.telefono || '');
     setCumpleEditando(cliente.cumpleanos || '');
@@ -1003,18 +1012,25 @@ export default function App() {
 
   const cancelarEdicionDatosCliente = () => {
     setClienteEditandoId(null);
+    setNombreEditando('');
     setApodoEditando('');
     setTelefonoEditando('');
     setCumpleEditando('');
   };
 
   const guardarDatosCliente = async (clienteId) => {
+    const nombreLimpio = capitalizarPalabras(nombreEditando.trim());
+    if (nombreLimpio.length < 2) {
+      mostrarAviso('El nombre debe tener al menos 2 caracteres.', 'error');
+      return;
+    }
     const telLimpio = limpiarTelefono(telefonoEditando);
     const apodoLimpio = apodoEditando.trim();
     try {
       const { error } = await supabase
         .from('clientes')
         .update({
+          nombre: nombreLimpio,
           apodo: apodoLimpio || null,
           telefono: telLimpio || null,
           cumpleanos: cumpleEditando || null,
@@ -1517,7 +1533,7 @@ export default function App() {
                       <input
                         type="text"
                         value={nombreRegistro}
-                        onChange={(e) => setNombreRegistro(e.target.value)}
+                        onChange={(e) => setNombreRegistro(capitalizarPalabras(e.target.value))}
                         placeholder="Ej: Juan Perez"
                         className="w-full rounded-xl border border-[#2A1D17]/15 bg-[#FDF1DC]/40 px-4 py-3 text-sm font-medium outline-none focus:border-[#E64A00] focus:bg-white"
                         required
@@ -2111,7 +2127,7 @@ export default function App() {
                       <input
                         type="text"
                         value={compraNombre}
-                        onChange={(e) => setCompraNombre(e.target.value)}
+                        onChange={(e) => setCompraNombre(capitalizarPalabras(e.target.value))}
                         placeholder="Ej: Juan Perez"
                         className="w-full rounded-xl border border-[#2A1D17]/15 px-3 py-2.5 text-sm outline-none focus:border-[#E64A00]"
                       />
@@ -2226,7 +2242,7 @@ export default function App() {
                   </div>
 
                   <p className="mb-3 text-[11px] text-[#2A1D17]/60">
-                    Usá el ícono del lápiz para cargar o editar el <strong>apodo privado</strong>, teléfono o cumpleaños de cada cliente.
+                    Usá el ícono del lápiz para corregir el <strong>nombre</strong> o cargar/editar el <strong>apodo privado</strong>, teléfono o cumpleaños de cada cliente.
                   </p>
 
                   <div className="max-h-[420px] space-y-2 overflow-y-auto pr-1">
@@ -2334,7 +2350,7 @@ export default function App() {
                                     <button
                                       type="button"
                                       onClick={() => iniciarEdicionDatosCliente(c)}
-                                      title="Editar apodo, teléfono y cumpleaños"
+                                      title="Editar nombre, apodo, teléfono y cumpleaños"
                                       className="rounded-lg p-1 text-[#2A1D17]/55 hover:bg-white hover:text-[#E64A00]"
                                     >
                                       <Pencil className="h-3.5 w-3.5" />
@@ -2346,6 +2362,13 @@ export default function App() {
 
                             {editandoDatos && (
                               <div className="mt-2 space-y-2 rounded-xl border border-[#E64A00]/20 bg-white p-2.5">
+                                <input
+                                  type="text"
+                                  value={nombreEditando}
+                                  onChange={(e) => setNombreEditando(capitalizarPalabras(e.target.value))}
+                                  placeholder="Nombre y apellido"
+                                  className="w-full rounded-lg border border-[#2A1D17]/20 px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-[#E64A00]"
+                                />
                                 <input
                                   type="text"
                                   value={apodoEditando}
