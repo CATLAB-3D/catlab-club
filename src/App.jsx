@@ -27,8 +27,11 @@ import {
   Zap,
   Smartphone,
   Share,
+  Share2,
 } from 'lucide-react';
 import { supabase } from './supabaseClient';
+
+const STORAGE_KEY_DNI = 'catlab_cliente_dni';
 
 const limpiarDNI = (valor = '') => String(valor).replace(/\D/g, '').slice(0, 8);
 const esDNIValido = (valor = '') => {
@@ -412,11 +415,28 @@ export default function App() {
       if (resCan.data) setCanjes(resCan.data);
       if (resMov.data) setMovimientosTodos(resMov.data);
 
-      if (clienteActual && resCli.data) {
-        const actualizado = resCli.data.find((x) => x.id === clienteActual.id);
-        if (actualizado) {
-          setClienteActual(actualizado);
-          cargarMovimientosCliente(actualizado.id);
+      // Mantener sesión o restaurar automáticamente desde localStorage
+      if (resCli.data) {
+        if (clienteActual) {
+          const actualizado = resCli.data.find((x) => x.id === clienteActual.id);
+          if (actualizado) {
+            setClienteActual(actualizado);
+            cargarMovimientosCliente(actualizado.id);
+          }
+        } else {
+          const dniGuardado = localStorage.getItem(STORAGE_KEY_DNI);
+          if (dniGuardado && esDNIValido(dniGuardado)) {
+            const recordado = resCli.data.find(
+              (x) => limpiarDNI(x.dni) === limpiarDNI(dniGuardado)
+            );
+            if (recordado) {
+              setClienteActual(recordado);
+              setDniLogin(limpiarDNI(recordado.dni));
+              cargarMovimientosCliente(recordado.id);
+            } else {
+              localStorage.removeItem(STORAGE_KEY_DNI);
+            }
+          }
         }
       }
     } catch (err) {
@@ -531,6 +551,35 @@ export default function App() {
 
   const linkInstagram = `https://instagram.com/${(config.instagram || '').replace('@', '')}`;
 
+  // Compartir tarjeta digital del cliente
+  const compartirTarjeta = async () => {
+    if (!clienteActual || !nivelClienteActual) return;
+    const urlApp = window.location.origin;
+    const texto = `Soy Nivel ${nivelClienteActual.nombre} en Catlab Club y ya tengo ${
+      clienteActual.puntos || 0
+    } pts sumados! 🐱✨ Sumate vos también y canjeá premios: ${urlApp}`;
+
+    if (navigator.share) {
+      try {
+        await navigator.share({
+          title: 'Mi tarjeta Catlab Club',
+          text: texto,
+          url: urlApp,
+        });
+        return;
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+      }
+    }
+
+    try {
+      await navigator.clipboard.writeText(texto);
+      mostrarAviso('¡Mensaje y link copiados! Ya podés pegarlos donde quieras.');
+    } catch {
+      mostrarAviso('No se pudo copiar automáticamente.', 'error');
+    }
+  };
+
   const exportarClientesCSV = () => {
     if (!clientes.length) {
       mostrarAviso('No hay clientes para exportar.', 'error');
@@ -616,6 +665,7 @@ export default function App() {
       if (error) throw error;
 
       if (existente) {
+        localStorage.setItem(STORAGE_KEY_DNI, dniLimpio);
         setClienteActual(existente);
         setNecesitaRegistro(false);
         await cargarMovimientosCliente(existente.id);
@@ -671,6 +721,7 @@ export default function App() {
 
       if (error) throw error;
 
+      localStorage.setItem(STORAGE_KEY_DNI, dniLimpio);
       setClienteActual(data);
       setClientes((prev) => [data, ...prev]);
       setNecesitaRegistro(false);
@@ -684,6 +735,14 @@ export default function App() {
     } finally {
       setProcesandoCliente(false);
     }
+  };
+
+  const cerrarSesionCliente = () => {
+    localStorage.removeItem(STORAGE_KEY_DNI);
+    setClienteActual(null);
+    setDniLogin('');
+    setNecesitaRegistro(false);
+    setMovimientosCliente([]);
   };
 
   const elegirMeta = async (recompensaId) => {
@@ -1628,17 +1687,25 @@ export default function App() {
                       </div>
                     </div>
 
-                    <button
-                      onClick={() => {
-                        setClienteActual(null);
-                        setDniLogin('');
-                        setNecesitaRegistro(false);
-                      }}
-                      className="flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white backdrop-blur transition hover:bg-white/20"
-                    >
-                      <LogOut className="h-3.5 w-3.5" />
-                      Salir
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={compartirTarjeta}
+                        title="Compartir mi tarjeta de Catlab Club"
+                        className="flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-bold text-white backdrop-blur transition hover:bg-white/25"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Compartir</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cerrarSesionCliente}
+                        className="flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white backdrop-blur transition hover:bg-white/20"
+                      >
+                        <LogOut className="h-3.5 w-3.5" />
+                        Salir
+                      </button>
+                    </div>
                   </div>
 
                   <div className="relative mt-6 flex flex-wrap items-end justify-between gap-4 border-t border-white/15 pt-4">
